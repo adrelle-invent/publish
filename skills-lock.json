@@ -29,8 +29,8 @@
       "sourceType": "github"
     },
     "engineering-standards": {
-      "commit": "4bdc142542097a1e12eb6cf1c1d6f85c84d91b62",
-      "computedHash": "a7e0d7f852f530687f992cd5dd9ef59643c473fd0a572737eb3caa068100527d",
+      "commit": "57ffbfc0d6755e631633213dadcb3e77acef4842",
+      "computedHash": "26bdd76ac12cf6b129cb2772cfd2955ac7b912aeea96cabc85b1709ec045cff2",
       "skillPath": ".agents/skills/engineering-standards/SKILL.md",
       "source": "zerexei/software-engineering",
       "sourceType": "github"
