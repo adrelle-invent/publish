@@ -1,0 +1,96 @@
+{
+  "skills": {
+    "adrelle-design-system": {
+      "commit": "4bdc142542097a1e12eb6cf1c1d6f85c84d91b62",
+      "computedHash": "a3d2ae188f89ec30935e2387bdde69b724da5d5e4d1228661c7b4a8bbacb6228",
+      "skillPath": ".agents/skills/adrelle-design-system/SKILL.md",
+      "source": "zerexei/software-engineering",
+      "sourceType": "github"
+    },
+    "backend-fastapi": {
+      "commit": "4bdc142542097a1e12eb6cf1c1d6f85c84d91b62",
+      "computedHash": "604dde155630e9464fe18012604cb0ff6fec2fbe146726c4070248ae11a392f6",
+      "skillPath": ".agents/skills/backend-fastapi/SKILL.md",
+      "source": "zerexei/software-engineering",
+      "sourceType": "github"
+    },
+    "data-systems": {
+      "commit": "4bdc142542097a1e12eb6cf1c1d6f85c84d91b62",
+      "computedHash": "51d5baa71a82391390837863c291907ba3bf4095c2a35761b3d19004440b46c3",
+      "skillPath": ".agents/skills/data-systems/SKILL.md",
+      "source": "zerexei/software-engineering",
+      "sourceType": "github"
+    },
+    "docker": {
+      "commit": "4dbbdc536b8e0e496170b98190a16432b1c204aa",
+      "computedHash": "76deea921672a6ed68ba46af148d7d4cad657d34d086a548ea36efe8f6867990",
+      "skillPath": ".agents/skills/docker/SKILL.md",
+      "source": "zerexei/software-engineering",
+      "sourceType": "github"
+    },
+    "engineering-standards": {
+      "commit": "4bdc142542097a1e12eb6cf1c1d6f85c84d91b62",
+      "computedHash": "a7e0d7f852f530687f992cd5dd9ef59643c473fd0a572737eb3caa068100527d",
+      "skillPath": ".agents/skills/engineering-standards/SKILL.md",
+      "source": "zerexei/software-engineering",
+      "sourceType": "github"
+    },
+    "fastapi": {
+      "commit": "4dbbdc536b8e0e496170b98190a16432b1c204aa",
+      "computedHash": "4f25c0d89af311e6f4ad0b0635cea1354d61b73ac75503ac13de7ef30de97d09",
+      "skillPath": ".agents/skills/fastapi/SKILL.md",
+      "source": "zerexei/software-engineering",
+      "sourceType": "github"
+    },
+    "frontend-react": {
+      "commit": "4bdc142542097a1e12eb6cf1c1d6f85c84d91b62",
+      "computedHash": "6d8c78618b54670e6db9437aaa720917f41b1bbb89e97b0cc3f58f80f12468aa",
+      "skillPath": ".agents/skills/frontend-react/SKILL.md",
+      "source": "zerexei/software-engineering",
+      "sourceType": "github"
+    },
+    "frontend-standards": {
+      "commit": "4bdc142542097a1e12eb6cf1c1d6f85c84d91b62",
+      "computedHash": "587a87852c5173ecdbf165db33c41b750a108a8316a2cd3d80d3d7273b46732e",
+      "skillPath": ".agents/skills/frontend-standards/SKILL.md",
+      "source": "zerexei/software-engineering",
+      "sourceType": "github"
+    },
+    "infra-cicd": {
+      "commit": "4bdc142542097a1e12eb6cf1c1d6f85c84d91b62",
+      "computedHash": "cde11de60485358cdd7faca89a6702535781c823783e9c58d9bb9b2848b4a266",
+      "skillPath": ".agents/skills/infra-cicd/SKILL.md",
+      "source": "zerexei/software-engineering",
+      "sourceType": "github"
+    },
+    "infra-docker": {
+      "commit": "4bdc142542097a1e12eb6cf1c1d6f85c84d91b62",
+      "computedHash": "b0b51986bd169a32d71307c6d151fa10d3fd3ceed7f4c11c6fadbf511370d195",
+      "skillPath": ".agents/skills/infra-docker/SKILL.md",
+      "source": "zerexei/software-engineering",
+      "sourceType": "github"
+    },
+    "infra-linux": {
+      "commit": "4bdc142542097a1e12eb6cf1c1d6f85c84d91b62",
+      "computedHash": "f3545393d5a390feb433688a5c31381cafa272d4060b9fb948189910f6d139ad",
+      "skillPath": ".agents/skills/infra-linux/SKILL.md",
+      "source": "zerexei/software-engineering",
+      "sourceType": "github"
+    },
+    "infrastructure-standards": {
+      "commit": "4bdc142542097a1e12eb6cf1c1d6f85c84d91b62",
+      "computedHash": "2eaa6d93cfbd2a92b1bba679e9f56ace6f7aa3e9f879178a79e628c12f69e130",
+      "skillPath": ".agents/skills/infrastructure-standards/SKILL.md",
+      "source": "zerexei/software-engineering",
+      "sourceType": "github"
+    },
+    "linux": {
+      "commit": "4dbbdc536b8e0e496170b98190a16432b1c204aa",
+      "computedHash": "26bd69e4a8d85f5a72ad5c023a3da47f974cea2c441e5391c4dc141851806627",
+      "skillPath": ".agents/skills/linux/SKILL.md",
+      "source": "zerexei/software-engineering",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
