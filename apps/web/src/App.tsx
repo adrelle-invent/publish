@@ -17,7 +17,15 @@ function Session() {
   }, [])
   if (!auth) return <p role="alert">Authentication is not configured.</p>
   if (user === undefined) return <p role="status">Restoring session…</p>
-  if (user) return <WorkspaceApp key={user.uid} user={user} />
+  if (user)
+    return (
+      <Routes>
+        {['/login', '/register', '/forgot-password'].map((path) => (
+          <Route key={path} path={path} element={<Navigate replace to="/" />} />
+        ))}
+        <Route path="*" element={<WorkspaceApp key={user.uid} user={user} />} />
+      </Routes>
+    )
   return (
     <Suspense fallback={<p role="status">Loading…</p>}>
       <Routes>
