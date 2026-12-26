@@ -34,10 +34,23 @@ class Page(BaseModel):
 
 
 class Grant(Page):
+    can_publish: bool = False
     access_token: SecretStr = Field(min_length=1)
 
 
+class UnknownOutcome(Exception):
+    """The provider may have accepted the request."""
+
+
+class Message(BaseModel):
+    content: str
+    link: str | None = None
+    image: bytes | None = Field(default=None, repr=False)
+    mime: str | None = None
+
+
 class ConnectionProvider(Protocol):
+    def publish(self, page_id: str, token: str, message: Message) -> str: ...
     def authorize(self, state: str) -> str: ...
     def discover(self, code: str) -> list[Grant]: ...
     def validate(self, page_id: str, token: str) -> None: ...

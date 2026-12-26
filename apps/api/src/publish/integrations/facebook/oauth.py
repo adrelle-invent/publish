@@ -23,6 +23,7 @@ class FacebookOAuth:
         ):
             raise ValueError("Check Facebook app settings and HTTPS callback URL")
         self.client = client
+        self.publishing_enabled = settings.FACEBOOK_PUBLISH_ENABLED
         self.version = settings.FACEBOOK_API_VERSION
         self.app_id = settings.FACEBOOK_APP_ID
         self.secret = settings.FACEBOOK_APP_SECRET
@@ -34,7 +35,8 @@ class FacebookOAuth:
                 "client_id": self.app_id,
                 "redirect_uri": self.redirect,
                 "response_type": "code",
-                "scope": "pages_show_list,pages_read_engagement",
+                "scope": "pages_show_list,pages_read_engagement"
+                + (",pages_manage_posts" if self.publishing_enabled else ""),
                 "state": state,
             }
         )

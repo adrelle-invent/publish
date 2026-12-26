@@ -1,8 +1,15 @@
 from urllib.parse import urlencode
+from uuid import uuid4
 
 from pydantic import SecretStr
 
-from publish.integrations.base import Failure, Grant, ProviderError
+from publish.integrations.base import (
+    Failure,
+    Grant,
+    Message,
+    ProviderError,
+    UnknownOutcome,
+)
 
 
 class MockFacebook:
@@ -23,6 +30,7 @@ class MockFacebook:
         return [
             Grant(
                 id=str(i),
+                can_publish=i != 3,
                 name=name,
                 tasks=["CREATE_CONTENT"] if i != 3 else ["ANALYZE"],
                 access_token=SecretStr(f"demo-page-token-{i}"),
@@ -37,3 +45,9 @@ class MockFacebook:
             raise ProviderError(self.failure)
         if token != f"demo-page-token-{page_id}":
             raise ProviderError("revoked")
+
+    def publish(self, page_id: str, token: str, message: Message) -> str:
+        if self.failure == "unavailable":
+            raise UnknownOutcome
+        self.validate(page_id, token)
+        return f"demo_{page_id}_{uuid4().hex}"

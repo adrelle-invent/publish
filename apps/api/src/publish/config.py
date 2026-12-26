@@ -45,6 +45,7 @@ class Settings(BaseSettings):
     FIREBASE_STORAGE_BUCKET: str = ""
 
     SOCIAL_CREDENTIAL_ENCRYPTION_KEY: SecretStr | None = None
+    FACEBOOK_PUBLISH_ENABLED: bool = False
     FACEBOOK_MODE: Literal["disabled", "mock", "live"] = "disabled"
     FACEBOOK_APP_ID: str = ""
     FACEBOOK_APP_SECRET: SecretStr | None = None

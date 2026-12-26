@@ -118,3 +118,47 @@ def test_live_facebook_requires_live_firebase() -> None:
         TestClient(create_app(live)),
     ):
         pass
+
+
+@pytest.mark.parametrize("kind", ["text", "link", "image"])
+def test_facebook_publish(kind: str) -> None:
+    from publish.integrations.base import Message
+    from publish.integrations.facebook.adapter import Facebook
+
+    def handle(req: httpx.Request) -> httpx.Response:
+        assert req.headers["authorization"] == "Bearer page-token"
+        assert req.method == "POST" and not req.url.query
+        if kind == "image":
+            assert req.url.path.endswith("/photos") and b'name="source"' in req.content
+            return httpx.Response(200, json={"post_id": "1_2", "id": "photo"})
+        assert req.url.path.endswith("/feed")
+        assert (b"link=" in req.content) == (kind == "link")
+        assert b"message=hello" in req.content
+        return httpx.Response(200, json={"id": "1_2"})
+
+    with httpx.Client(transport=httpx.MockTransport(handle)) as client:
+        adapter = Facebook(config(), client)
+        message = Message(
+            content="hello",
+            link="https://example.org" if kind == "link" else None,
+            image=b"image" if kind == "image" else None,
+            mime="image/png",
+        )
+        with pytest.raises(ProviderError):
+            adapter.publish("1", "page-token", message)
+        adapter.publishing_enabled = True
+        assert adapter.publish("1", "page-token", message) == "1_2"
+
+
+@pytest.mark.parametrize("status", [200, 408, 503])
+def test_ambiguous_post(status: int) -> None:
+    from publish.integrations.base import Message, UnknownOutcome
+    from publish.integrations.facebook.publishing import send
+
+    with (
+        httpx.Client(
+            transport=httpx.MockTransport(lambda _: httpx.Response(status, json={}))
+        ) as client,
+        pytest.raises(UnknownOutcome),
+    ):
+        send(client, "v27.0", "1", "page", Message(content="hello"))

@@ -80,7 +80,8 @@ def confirm(
                 mode=config.mode,
                 provider_account_id=page.id,
                 name=page.name,
-                capabilities=["create_content"],
+                capabilities=["create_content"]
+                + (["publish"] if page.can_publish else []),
                 connected_by=owner,
                 connected_at=now,
                 updated_at=now,

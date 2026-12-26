@@ -1,12 +1,26 @@
 from pydantic import ValidationError
 
-from publish.integrations.base import Grant, ProviderError
+from publish.integrations.base import Grant, Message, ProviderError
 from publish.integrations.facebook.oauth import FacebookOAuth
+from publish.integrations.facebook.publishing import send
 
 
 class Facebook(FacebookOAuth):
     def discover(self, code: str) -> list[Grant]:
         token = self.exchange(code)
+        permitted = False
+        if self.publishing_enabled:
+            permissions = self.request("me/permissions", token=token).get("data", [])
+            granted = {
+                p.get("permission")
+                for p in permissions
+                if isinstance(p, dict) and p.get("status") == "granted"
+            }
+            permitted = {
+                "pages_manage_posts",
+                "pages_show_list",
+                "pages_read_engagement",
+            } <= granted
         params = {"fields": "id,name,tasks,access_token", "limit": "50"}
         pages: dict[str, Grant] = {}
         for _ in range(10):
@@ -19,6 +33,7 @@ class Facebook(FacebookOAuth):
                     grant = Grant.model_validate(row)
                 except ValidationError:
                     raise ProviderError("invalid_response") from None
+                grant.can_publish = permitted and grant.eligible
                 pages[grant.id] = grant
             if len(pages) > 100:
                 raise ProviderError("too_many_pages")
@@ -39,3 +54,8 @@ class Facebook(FacebookOAuth):
         page = self.request("me", token=token, params={"fields": "id"})
         if page.get("id") != page_id:
             raise ProviderError("revoked")
+
+    def publish(self, page_id: str, token: str, message: Message) -> str:
+        if not self.publishing_enabled:
+            raise ProviderError("insufficient_permissions")
+        return send(self.client, self.version, page_id, token, message)
