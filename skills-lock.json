@@ -64,8 +64,8 @@
       "sourceType": "github"
     },
     "infra-docker": {
-      "commit": "4bdc142542097a1e12eb6cf1c1d6f85c84d91b62",
-      "computedHash": "b0b51986bd169a32d71307c6d151fa10d3fd3ceed7f4c11c6fadbf511370d195",
+      "commit": "970f208ea321b5e82e43b4f56bee1f5ccfe72e87",
+      "computedHash": "c3c9007a86650e7ad06ca260fd3837a941022ec09cc44eb3e1f4b6904e2583cf",
       "skillPath": ".agents/skills/infra-docker/SKILL.md",
       "source": "zerexei/software-engineering",
       "sourceType": "github"
