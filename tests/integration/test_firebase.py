@@ -19,6 +19,8 @@ def api() -> Iterator[TestClient]:
         {
             "FIREBASE_EMULATOR_HOST": "127.0.0.1",
             "FIREBASE_PROJECT_ID": "",
+            "FACEBOOK_MODE": "mock",
+            "SOCIAL_CREDENTIAL_ENCRYPTION_KEY": uuid4().hex + uuid4().hex,
             "APP_ENV": "local",
         }
     )
@@ -119,3 +121,33 @@ def test_password_reset(api: TestClient) -> None:
         signed.raise_for_status()
         headers = {"Authorization": "Bearer " + signed.json()["idToken"]}
         assert api.post("/api/v1/auth/bootstrap", headers=headers).status_code == 200
+
+
+def connect(api: TestClient, headers: dict[str, str]) -> str:
+    profile = api.post("/api/v1/auth/bootstrap", headers=headers).json()
+    return "/api/v1/workspaces/" + profile["default_workspace_id"] + "/accounts"
+
+
+def test_oauth_flow(api: TestClient) -> None:
+    headers = register()
+    path = connect(api, headers) + "/facebook"
+    url = api.post(path + "/connect", headers=headers).json()["url"]
+
+    def redirect(uri: str) -> str:
+        return api.get(uri, follow_redirects=False).headers["location"]
+
+    assert redirect(url.replace("state=", "state=x")).endswith("error=expired")
+    assert redirect(url) == "/accounts/facebook/select"
+    assert redirect(url).endswith("error=expired")
+    pages = api.get(path + "/pending", headers=headers)
+    assert pages.status_code == 200
+    assert "token" not in pages.text
+    assert not pages.json()[-1]["eligible"]
+    other = register()
+    assert (
+        api.get(connect(api, other) + "/facebook/pending", headers=other).status_code
+        == 404
+    )
+    url = api.post(path + "/connect", headers=headers).json()["url"]
+    assert redirect(url + "&error=access_denied").endswith("error=denied")
+    assert redirect(url).endswith("error=expired")
