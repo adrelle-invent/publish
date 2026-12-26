@@ -35,5 +35,9 @@ class Settings(BaseSettings):
     APP_DEBUG: bool = False
     APP_KEY: SecretAppKey
 
-
-settings = Settings()
+    POSTGRES_PASSWORD: SecretStr
+    PG_HOST: str = "127.0.0.1"
+    PG_PORT: int = 5432
+    REDIS_HOST: str = "127.0.0.1"
+    REDIS_PORT: int = 6379
+    FIREBASE_EMULATOR_HOST: str = ""

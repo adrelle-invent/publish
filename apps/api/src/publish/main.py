@@ -1,22 +1,37 @@
+from collections.abc import AsyncIterator
+from contextlib import AsyncExitStack, asynccontextmanager
+
 from fastapi import FastAPI
 
-from publish.config import settings
+from publish.config import Settings
+from publish.core.database import create_database
+from publish.core.firebase import emulator_app
+from publish.core.health import router
+from publish.core.logging import RequestLogging, configure_logging, log
+from publish.core.redis import create_redis
 
-app = FastAPI()
 
+def create_app(settings: Settings) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        configure_logging(settings.APP_DEBUG)
+        async with AsyncExitStack() as stack:
+            app.state.database = create_database(settings)
+            stack.push_async_callback(app.state.database.dispose)
+            app.state.redis = create_redis(settings)
+            stack.push_async_callback(app.state.redis.aclose)
+            if settings.FIREBASE_EMULATOR_HOST:
+                stack.enter_context(emulator_app(settings.FIREBASE_EMULATOR_HOST))
+            log.info("app.started", environment=settings.APP_ENV)
+            yield
+        log.info("app.stopped")
 
-def create_app() -> FastAPI:
-    app = FastAPI(title=settings.APP_NAME, debug=settings.APP_DEBUG)
-
-    @app.get("/")
-    def read_root():
-        return {"Hello": "World"}
-
-    @app.get("/items/{item_id}")
-    def read_item(item_id: int, q: str | None = None):
-        return {"item_id": item_id, "q": q}
-
+    app = FastAPI(
+        title=settings.APP_NAME, version=settings.APP_VERSION, lifespan=lifespan
+    )
+    app.add_middleware(RequestLogging)
+    app.include_router(router)
     return app
 
 
-app: FastAPI = create_app()
+app = create_app(Settings.model_validate({}))
