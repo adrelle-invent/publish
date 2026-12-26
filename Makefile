@@ -4,10 +4,11 @@ API := cd apps/api && uv run --locked
 
 setup:
 	@umask 077; test -f .env || cp .env.example .env
-	@set -e; umask 077; touch apps/api/.env; chmod 600 apps/api/.env; for key in APP_KEY POSTGRES_PASSWORD; do \
+	@set -e; umask 077; touch apps/api/.env; chmod 600 apps/api/.env; for key in APP_KEY POSTGRES_PASSWORD SOCIAL_CREDENTIAL_ENCRYPTION_KEY; do \
 		if ! grep -Eq "^$$key=.+" apps/api/.env; then \
 			value=$$(openssl rand -hex 32); printf '\n%s=%s\n' "$$key" "$$value" >> apps/api/.env; \
 		fi; done
+	@grep -q "^FACEBOOK_MODE=" apps/api/.env || printf "\nFACEBOOK_MODE=mock\n" >> apps/api/.env
 	cd apps/api && uv sync --locked
 	cd apps/web && npm ci
 

@@ -42,3 +42,10 @@ class Settings(BaseSettings):
     REDIS_PORT: int = 6379
     FIREBASE_EMULATOR_HOST: str = ""
     FIREBASE_PROJECT_ID: str = ""
+
+    SOCIAL_CREDENTIAL_ENCRYPTION_KEY: SecretStr | None = None
+    FACEBOOK_MODE: Literal["disabled", "mock", "live"] = "disabled"
+    FACEBOOK_APP_ID: str = ""
+    FACEBOOK_APP_SECRET: SecretStr | None = None
+    FACEBOOK_API_VERSION: str = "v27.0"
+    FACEBOOK_REDIRECT_URI: str = ""
