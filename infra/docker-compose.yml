@@ -56,6 +56,13 @@ services:
       interval: 20s
       test: ["CMD-SHELL", "celery -A publish.worker:app inspect ping -d celery@$$HOSTNAME --timeout=2 | grep -q pong"]
 
+  scheduler:
+    <<: *backend
+    pull_policy: never
+    command: ["python", "-m", "publish.scheduler"]
+    restart: unless-stopped
+    depends_on: *dependencies
+
   api:
     <<: *backend
     build: ../apps/api

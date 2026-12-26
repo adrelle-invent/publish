@@ -83,3 +83,38 @@ def test_pending_and_ambiguous():
     job = atlas.execute(s.id, "fast")
     assert job and job.result == Result(status="unknown")
     assert atlas.execute(s.id, "duplicate") is None
+
+
+def test_schedule_guard_and_batch_cancel():
+    from datetime import UTC, datetime, timedelta
+
+    sent = []
+    atlas = Atlas(partial(connect_atlas, Settings.model_validate({})), sent.append)
+    atlas.register("test", Payload, lambda job: Result(status="completed"))
+    future = datetime.now(UTC) + timedelta(days=1)
+    batch = [
+        Submission(
+            task="test",
+            payload={"number": i},
+            idempotency_key=str(uuid4()),
+            scheduled_at=future,
+        )
+        for i in range(2)
+    ]
+    keys = [job.id for job in atlas.submit_many(batch)]
+    assert not sent
+    assert atlas.execute(keys[0], "early") is None
+    later = future + timedelta(hours=1)
+    assert atlas.change_schedule(keys, 0, later) == 1
+    assert atlas.submit(batch[0]).scheduled_at == later
+    with pytest.raises(ValueError):
+        atlas.change_schedule(keys, 0, None)
+    assert atlas.change_schedule(keys, 1, None) == 2
+    for key in keys:
+        assert atlas.execute(key, "stale") is None
+        assert not atlas.history(key, attempts=True)
+        assert atlas.history(key)[-1]["event"] == "job.cancelled"
+    with atlas.connect() as db:
+        assert not db.execute(
+            "SELECT FROM atlas.outbox WHERE job_id=ANY(%s)", (keys,)
+        ).fetchall()

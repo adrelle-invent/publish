@@ -35,7 +35,7 @@ if __name__ == "__main__":
         if not job:
             parser.error("Job unavailable")
         if job.status == "pending":
-            if not atlas.enqueue(job.id):
+            if not atlas.enqueue(job.id, job.generation):
                 parser.error("Broker unavailable")
         elif job.result:
             project(job)

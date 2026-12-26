@@ -8,7 +8,7 @@ from uuid import UUID, uuid4
 
 from psycopg import Connection
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, Field
 
 log = logging.getLogger(__name__)
 DB = Connection[dict]
@@ -16,6 +16,7 @@ DB = Connection[dict]
 
 class Submission(BaseModel):
     id: UUID = Field(default_factory=uuid4)
+    scheduled_at: AwareDatetime | None = None
     task: str
     payload: dict
     idempotency_key: str = Field(min_length=1, max_length=512)
@@ -27,7 +28,10 @@ class Result(BaseModel):
 
 
 class Job(Submission):
-    status: Literal["pending", "queued", "running", "completed", "failed", "unknown"]
+    generation: int
+    status: Literal[
+        "pending", "queued", "cancelled", "running", "completed", "failed", "unknown"
+    ]
     attempt_count: int
     result: Result | None
     created_at: datetime
@@ -63,7 +67,11 @@ class Atlas:
         with self.connect() as db:
             jobs = [self._insert(db, s) for s in submissions]
         for job in jobs:
-            if job.status == "pending" and not self.enqueue(job.id):
+            if (
+                job.status == "pending"
+                and not job.scheduled_at
+                and not self.enqueue(job.id, job.generation)
+            ):
                 break
         return jobs
 
@@ -74,22 +82,98 @@ class Atlas:
             self.tasks[s.task][0].model_validate(s.payload).model_dump(mode="json")
         )
         row = db.execute(
-            """INSERT INTO atlas.jobs(id,task,payload,idempotency_key)
-            VALUES (%s,%s,%s,%s) ON CONFLICT (idempotency_key) DO NOTHING RETURNING *""",
-            (s.id, s.task, Jsonb(payload), s.idempotency_key),
+            """INSERT INTO atlas.jobs(id,task,payload,idempotency_key,scheduled_at,original_schedule)
+            VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT (idempotency_key) DO NOTHING RETURNING *""",
+            (
+                s.id,
+                s.task,
+                Jsonb(payload),
+                s.idempotency_key,
+                s.scheduled_at,
+                s.scheduled_at,
+            ),
         ).fetchone()
         if row:
             event(db, s.id, "submitted")
+            db.execute(
+                "INSERT INTO atlas.outbox VALUES (%s,coalesce(%s,now()+interval '10 seconds'))",
+                (s.id, s.scheduled_at),
+            )
+            if s.scheduled_at:
+                event(db, s.id, "scheduled")
         else:
             row = db.execute(
                 "SELECT * FROM atlas.jobs WHERE idempotency_key=%s",
                 (s.idempotency_key,),
             ).fetchone()
-            if not row or row["task"] != s.task or row["payload"] != payload:
+            if (
+                not row
+                or row["task"] != s.task
+                or row["payload"] != payload
+                or row["original_schedule"] != s.scheduled_at
+            ):
                 raise ValueError("Conflicting submission")
         return Job.model_validate(row)
 
-    def enqueue(self, key: UUID) -> bool:
+    def change_schedule(
+        self, keys: list[UUID], generation: int, when: datetime | None
+    ) -> int:
+        """Serialize all target changes with worker claims, in stable lock order."""
+        with self.connect() as db:
+            rows = db.execute(
+                """SELECT id,status,generation,scheduled_at FROM atlas.jobs
+                WHERE id=ANY(%s) ORDER BY id FOR UPDATE""",
+                (keys,),
+            ).fetchall()
+            if (
+                not keys
+                or len(rows) != len(keys)
+                or any(
+                    not row["scheduled_at"]
+                    or row["generation"] != generation
+                    or row["status"] not in ("pending", "queued")
+                    for row in rows
+                )
+            ):
+                raise ValueError("Schedule changed or already claimed")
+            if when:
+                valid = db.execute(
+                    "SELECT 1 WHERE %s>clock_timestamp()", (when,)
+                ).fetchone()
+                if not when.tzinfo or not valid:
+                    raise ValueError("Choose a future time")
+                db.execute(
+                    """UPDATE atlas.jobs SET status='pending',scheduled_at=%s,
+                    generation=generation+1,updated_at=now() WHERE id=ANY(%s)""",
+                    (when, keys),
+                )
+                db.execute(
+                    "UPDATE atlas.outbox SET available_at=%s WHERE job_id=ANY(%s)",
+                    (when, keys),
+                )
+            else:
+                db.execute(
+                    """UPDATE atlas.jobs SET status='cancelled',generation=generation+1,
+                    completed_at=now(),updated_at=now() WHERE id=ANY(%s)""",
+                    (keys,),
+                )
+                db.execute("DELETE FROM atlas.outbox WHERE job_id=ANY(%s)", (keys,))
+            for key in keys:
+                event(db, key, "rescheduled" if when else "cancelled")
+        return generation + 1
+
+    def dispatch_due(self) -> bool:
+        # Reserve one delivery briefly. Never hold a row lock during broker I/O.
+        with self.connect() as db:
+            row = db.execute("""WITH due AS (
+                SELECT o.job_id,j.generation FROM atlas.outbox o JOIN atlas.jobs j ON j.id=o.job_id
+                WHERE o.available_at<=now() ORDER BY o.available_at,o.job_id
+                LIMIT 1 FOR UPDATE OF o SKIP LOCKED)
+                UPDATE atlas.outbox o SET available_at=now()+interval '30 seconds'
+                FROM due WHERE o.job_id=due.job_id RETURNING o.job_id,due.generation""").fetchone()
+        return bool(row and self.enqueue(row["job_id"], row["generation"]))
+
+    def enqueue(self, key: UUID, generation: int = 0) -> bool:
         try:
             self.dispatch(key)
         except Exception:  # noqa: BLE001 - isolate adapter failures without exposing secrets
@@ -98,8 +182,8 @@ class Atlas:
         with self.connect() as db:
             if db.execute(
                 """UPDATE atlas.jobs SET status='queued',updated_at=clock_timestamp()
-                WHERE id=%s AND status='pending'""",
-                (key,),
+                WHERE id=%s AND status='pending' AND generation=%s AND (scheduled_at IS NULL OR scheduled_at<=now())""",
+                (key, generation),
             ).rowcount:
                 event(db, key, "dispatched")
         return True
@@ -126,12 +210,13 @@ class Atlas:
             row = db.execute(
                 """UPDATE atlas.jobs SET status='running',attempt_count=attempt_count+1,
                 started_at=clock_timestamp(),updated_at=clock_timestamp()
-                WHERE id=%s AND status IN ('pending','queued') RETURNING *""",
+                WHERE id=%s AND status IN ('pending','queued') AND (scheduled_at IS NULL OR scheduled_at<=now()) RETURNING *""",
                 (key,),
             ).fetchone()
             if not row:
                 return None
             job = Job.model_validate(row)
+            db.execute("DELETE FROM atlas.outbox WHERE job_id=%s", (key,))
             number = job.attempt_count
             db.execute(
                 "INSERT INTO atlas.attempts(job_id,number,worker) VALUES (%s,%s,%s)",
