@@ -170,6 +170,7 @@ def test_claim_blocks_changes_to_all_targets():
 
 @pytest.mark.parametrize("effect", [False, True])
 def test_expired_lease_fences_late_worker(effect):
+    import time
     from publish.atlas.recovery import begin_effect, recover, review
 
     connect = partial(connect_atlas, Settings.model_validate({}))
@@ -188,7 +189,12 @@ def test_expired_lease_fences_late_worker(effect):
         Submission(task="test", payload={"number": 1}, idempotency_key=str(uuid4()))
     )
     assert atlas.execute(job.id, "late") is None
+    # Another scheduler may own the SKIP LOCKED row until its transaction commits.
+    deadline = time.monotonic() + 2
     current = atlas.get_job(job.id)
+    while current and current.status == "running" and time.monotonic() < deadline:
+        time.sleep(0.05)
+        current = atlas.get_job(job.id)
     assert current and current.status == ("unknown" if effect else "pending")
     assert not review(connect, job.id, 1, "owner")
     assert atlas.execute(job.id, "duplicate") is None
