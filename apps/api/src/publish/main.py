@@ -6,6 +6,7 @@ from fastapi import FastAPI
 
 from publish.accounts.flow import Connections
 from publish.accounts.flow import router as flow_router
+from publish.accounts.router import router as accounts_router
 from publish.config import Settings
 from publish.core.database import create_database
 from publish.core.encryption import CredentialVault
@@ -74,6 +75,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(users_router, prefix="/api/v1")
     app.include_router(workspace_router, prefix="/api/v1")
     app.include_router(flow_router, prefix="/api/v1")
+    app.include_router(accounts_router, prefix="/api/v1")
     return app
 
 

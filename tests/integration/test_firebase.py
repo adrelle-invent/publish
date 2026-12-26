@@ -151,3 +151,50 @@ def test_oauth_flow(api: TestClient) -> None:
     url = api.post(path + "/connect", headers=headers).json()["url"]
     assert redirect(url + "&error=access_denied").endswith("error=denied")
     assert redirect(url).endswith("error=expired")
+
+
+def authorize(api: TestClient, headers: dict[str, str], base: str) -> None:
+    url = api.post(base + "/facebook/connect", headers=headers).json()["url"]
+    assert (
+        api.get(url, follow_redirects=False).headers["location"]
+        == "/accounts/facebook/select"
+    )
+
+
+def test_confirm(api: TestClient) -> None:
+    headers = register()
+    path = connect(api, headers)
+    endpoint = path + "/facebook/confirm"
+    for _ in range(2):
+        authorize(api, headers, path)
+        assert (
+            api.post(endpoint, headers=headers, json={"page_ids": ["3"]}).status_code
+            == 400
+        )
+        response = api.post(
+            endpoint, headers=headers, json={"page_ids": ["1", "2", "2"]}
+        )
+        assert response.status_code == 200
+        assert len(response.json()) == 2
+        assert "token" not in response.text
+        assert (
+            api.post(endpoint, headers=headers, json={"page_ids": ["1"]}).status_code
+            == 400
+        )
+    listing = api.get(path, headers=headers)
+    assert len(listing.json()["accounts"]) == 2
+    assert "ciphertext" not in listing.text
+    workspace = path.split("/")[-2]
+    rows = (
+        firestore.client()
+        .collection("workspaces")
+        .document(workspace)
+        .collection("social_credentials")
+        .get()
+    )
+    assert len(rows) == 2 and all(
+        "demo-page-token" not in str(r.to_dict()) for r in rows
+    )
+    authorize(api, headers, path)
+    assert api.delete(path + "/facebook/pending", headers=headers).status_code == 200
+    assert api.get(path + "/facebook/pending", headers=headers).status_code == 400
