@@ -49,5 +49,6 @@ class Settings(BaseSettings):
     FACEBOOK_MODE: Literal["disabled", "mock", "live"] = "disabled"
     FACEBOOK_APP_ID: str = ""
     FACEBOOK_APP_SECRET: SecretStr | None = None
+    FACEBOOK_WEBHOOK_TOKEN: SecretStr | None = None
     FACEBOOK_API_VERSION: str = "v27.0"
     FACEBOOK_REDIRECT_URI: str = ""

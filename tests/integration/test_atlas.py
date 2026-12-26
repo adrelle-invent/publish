@@ -201,3 +201,36 @@ def test_expired_lease_fences_late_worker(effect):
         assert review(connect, job.id, 2, "owner")
         assert not review(connect, job.id, 2, "owner")
         assert atlas.execute(job.id, "replay")
+
+
+def test_notification_order():
+    import json
+
+    from publish.publishing.review import record
+
+    atlas = Atlas(partial(connect_atlas, Settings.model_validate({})), lambda _: None)
+    page = str(uuid4().int)[:18]
+    for timestamp, verb in [(20, "remove"), (20, "remove"), (10, "add")]:
+        record(
+            atlas,
+            json.dumps(
+                {
+                    "entry": [
+                        {
+                            "id": page,
+                            "time": timestamp,
+                            "changes": [
+                                {
+                                    "field": "feed",
+                                    "value": {"post_id": page + "_1", "verb": verb},
+                                }
+                            ],
+                        }
+                    ]
+                }
+            ).encode(),
+        )
+    with atlas.connect() as db:
+        assert db.execute(
+            "SELECT action FROM facebook_notifications WHERE page=%s", (page,)
+        ).fetchall() == [{"action": "remove"}]

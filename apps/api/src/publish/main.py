@@ -12,6 +12,7 @@ from publish.core.logging import RequestLogging, configure_logging, log
 from publish.core.redis import create_redis
 from publish.media.router import router as media_router
 from publish.posts.router import router as posts_router
+from publish.publishing.review import router as review_router
 from publish.publishing.router import router as publishing_router
 from publish.publishing.tasks import build_atlas
 from publish.resources import resources
@@ -35,6 +36,12 @@ def create_app(settings: Settings) -> FastAPI:
                 settings, stack.enter_context(ExitStack())
             )
             app.state.atlas = build_atlas(settings, app.state.connections)
+            app.state.webhook_token = settings.FACEBOOK_WEBHOOK_TOKEN
+            app.state.webhook_secret = (
+                settings.FACEBOOK_APP_SECRET
+                if settings.FACEBOOK_MODE == "live"
+                else None
+            )
             log.info("app.started", environment=settings.APP_ENV)
             yield
         log.info("app.stopped")
@@ -50,6 +57,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(accounts_router, prefix="/api/v1")
     app.include_router(posts_router, prefix="/api/v1")
     app.include_router(publishing_router, prefix="/api/v1")
+    app.include_router(review_router, prefix="/api/v1")
     app.include_router(media_router, prefix="/api/v1")
     return app
 
