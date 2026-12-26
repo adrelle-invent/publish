@@ -1,4 +1,3 @@
-import logging
 from contextlib import ExitStack
 from socket import gethostname
 from uuid import UUID
@@ -16,12 +15,7 @@ app = celery_app(f"redis://{settings.REDIS_HOST}:{settings.REDIS_PORT}/0")
 def execute(job_id: str) -> None:
     with ExitStack() as stack:
         atlas = build_atlas(settings, resources(settings, stack), app)
-        job = atlas.execute(UUID(job_id), gethostname())
-        if job:
-            try:
-                project(job)
-            except Exception:  # noqa: BLE001 - the committed outcome is authoritative
-                logging.getLogger(__name__).error("Projection failed for %s", job.id)
+        atlas.execute(UUID(job_id), gethostname())
 
 
 if __name__ == "__main__":

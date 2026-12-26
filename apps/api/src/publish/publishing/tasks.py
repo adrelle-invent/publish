@@ -99,18 +99,20 @@ def apply_result(item: Publication, job: Job) -> Publication:
     )
 
 
-def project(job: Job) -> None:
+def project(job: Job, event_id: int = 0) -> None:
     root, item = target(job)
-    if (
-        job.result
-        and item.status != "published"
-        and (
-            item.status in ("pending", "publishing")
-            or job.attempt_count > 1
-            or job.status == "completed"
-        )
-    ):
+    if event_id:
+        item.last_event = event_id
+    if job.status == "cancelled":
+        if item.status != "cancelled":
+            item.status = "cancelled"
+            finish(root, item)
+    elif job.result:
         finish(root, apply_result(item, job))
+    elif job.attempt_count and item.status == "failed":
+        item.status = "pending"
+        item.error_message = item.error_code = None
+        finish(root, item)
 
 
 def build_atlas(

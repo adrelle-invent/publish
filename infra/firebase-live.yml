@@ -16,6 +16,7 @@ services:
         bind:
           create_host_path: false
   worker: *live
+  projector: *live
   web:
     environment:
       VITE_FIREBASE_EMULATOR: "false"

@@ -234,3 +234,31 @@ def test_notification_order():
         assert db.execute(
             "SELECT action FROM facebook_notifications WHERE page=%s", (page,)
         ).fetchall() == [{"action": "remove"}]
+
+
+def test_persistent_subscriber():
+    from publish.atlas.delivery import deliver_one
+
+    atlas = Atlas(partial(connect_atlas, Settings.model_validate({})), lambda _: None)
+    task = str(uuid4())
+    atlas.register(task, Payload, lambda _: Result(status="completed"))
+    job = atlas.submit(
+        Submission(task=task, payload={"number": 1}, idempotency_key=str(uuid4()))
+    )
+    atlas.execute(job.id, "worker")
+    seen = set()
+
+    def handler(current, event_id):
+        if event_id not in seen:
+            seen.add(event_id)
+            raise RuntimeError
+
+    assert deliver_one(atlas, task, handler)
+    assert not deliver_one(atlas, task, handler)
+    with atlas.connect() as db:
+        db.execute(
+            "UPDATE atlas.deliveries SET available_at=now() WHERE event_id=%s",
+            (next(iter(seen)),),
+        )
+    assert deliver_one(atlas, task, handler)
+    assert len(seen) == 1 and not deliver_one(atlas, task, handler)

@@ -275,6 +275,7 @@ export function History(props: Context) {
 }
 
 interface Job {
+  retry_at: string | null
   status: string
   started_at: string | null
   completed_at: string | null
@@ -292,7 +293,15 @@ function Execution({
   workspaceId,
   jobId,
   refresh,
-}: Context & { jobId: string; refresh: number }) {
+  live,
+  reload,
+}: Context & {
+  jobId: string
+  refresh: number
+  live: boolean
+  reload: () => void
+}) {
+  const [notice, setNotice] = useState('')
   const [details, setDetails] = useState<{ job: Job; events: JobEvent[] }>()
   const [unavailable, setUnavailable] = useState(false)
   useEffect(() => {
@@ -320,6 +329,36 @@ function Execution({
     )
   if (!details) return null
   const { job, events } = details
+  async function review() {
+    const external_post_id =
+      job.status === 'unknown'
+        ? window.prompt(
+            'Enter the confirmed Facebook post ID (pageID_postID) after checking the Page.',
+          )
+        : null
+    if (job.status === 'unknown' && !external_post_id) return
+    if (
+      !window.confirm(
+        external_post_id
+          ? 'Confirm that this Facebook post is the intended publication?'
+          : 'Retry this failed publication? This can create a real post on a connected Page.',
+      )
+    )
+      return
+    try {
+      await api(
+        user,
+        'workspaces/' + workspaceId + '/jobs/' + jobId + '/review',
+        new AbortController().signal,
+        'POST',
+        { attempt: job.attempt_count, external_post_id },
+      )
+      setNotice('')
+      reload()
+    } catch {
+      setNotice('Could not verify the change. Refresh and check the Page.')
+    }
+  }
   const seconds =
     job.started_at && job.completed_at
       ? (Date.parse(job.completed_at) - Date.parse(job.started_at)) / 1000
@@ -331,6 +370,20 @@ function Execution({
         {job.attempt_count === 1 ? 'attempt' : 'attempts'}
         {seconds !== null && ' · ' + seconds.toFixed(2) + ' s'}
       </summary>
+      {job.retry_at && (
+        <p>Next attempt · {new Date(job.retry_at).toLocaleString()}</p>
+      )}
+      {(job.status === 'failed' || (live && job.status === 'unknown')) && (
+        <button
+          className="button button-outline mt-3"
+          onClick={() => void review()}
+        >
+          {job.status === 'failed'
+            ? 'Retry failed post'
+            : 'Verify existing Facebook post'}
+        </button>
+      )}
+      {notice && <p role="alert">{notice}</p>}
       <ol className="my-3 grid gap-1">
         {events.map((event) => (
           <li key={event.id} className="flex flex-wrap justify-between gap-2">
@@ -445,7 +498,13 @@ export function Results(props: Context) {
             </Link>
           )}
           {item.job_id && (
-            <Execution {...props} jobId={item.job_id} refresh={version} />
+            <Execution
+              {...props}
+              jobId={item.job_id}
+              refresh={version}
+              live={item.mode === 'live'}
+              reload={() => setRefresh((n) => n + 1)}
+            />
           )}
         </article>
       ))}

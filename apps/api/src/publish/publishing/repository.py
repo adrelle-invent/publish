@@ -116,6 +116,15 @@ def finish(root: DocumentReference, item: Publication) -> None:
     @transactional
     def record(tx: Transaction) -> None:
         post = load(ref, tx)
+        current = (
+            root.collection("publications")
+            .document(item.id)
+            .get(transaction=tx, timeout=5)
+            .to_dict()
+            or {}
+        )
+        if item.last_event and current.get("last_event", 0) >= item.last_event:
+            return
         states = []
         for key in post.publication_ids:
             row = root.collection("publications").document(key)

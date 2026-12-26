@@ -11,6 +11,7 @@ Outcome = Literal[
 
 
 class Publication(BaseModel):
+    last_event: int = 0
     job_id: str | None = None
     id: str
     post_id: str
@@ -34,6 +35,8 @@ class Publication(BaseModel):
 def aggregate(outcomes: list[Outcome]) -> Status:
     if "publishing" in outcomes or "pending" in outcomes:
         return "publishing"
+    if outcomes and all(state == "cancelled" for state in outcomes):
+        return "cancelled"
     if "unknown" in outcomes:
         return "unknown"
     if "published" not in outcomes:

@@ -32,12 +32,17 @@ def results(
         for item in publications(root, load(root.collection("posts").document(post_id)))
     ]
     for i, item in enumerate(items):
-        if item.job_id and item.status in ("pending", "publishing"):
+        if item.job_id:
             job = request.app.state.atlas.get_job(UUID(item.job_id))
             if job and job.payload == submission(workspace_id, item).payload:
                 if job.status == "cancelled":
                     item.status = "cancelled"
                 else:
+                    if not job.result and job.attempt_count:
+                        item.status = (
+                            "publishing" if job.status == "running" else "pending"
+                        )
+                        item.error_message = item.error_code = None
                     items[i] = PublicationView(**apply_result(item, job).model_dump())
                     if (
                         job.status == "pending"
