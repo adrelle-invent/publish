@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { onAuthStateChanged, type User } from 'firebase/auth'
 import { auth } from './lib/firebase'
-import { AuthForm } from './features/auth/AuthForm'
 import Status from './Status'
 import { WorkspaceApp } from './features/workspaces/Workspace'
+
+const AuthForm = lazy(async () => ({
+  default: (await import('./features/auth/AuthForm')).AuthForm,
+}))
 
 function Session() {
   const [user, setUser] = useState<User | null>()
@@ -16,18 +19,20 @@ function Session() {
   if (user === undefined) return <p role="status">Restoring session…</p>
   if (user) return <WorkspaceApp key={user.uid} user={user} />
   return (
-    <Routes>
-      <Route path="/login" element={<AuthForm key="login" mode="login" />} />
-      <Route
-        path="/register"
-        element={<AuthForm key="register" mode="register" />}
-      />
-      <Route
-        path="/forgot-password"
-        element={<AuthForm key="reset" mode="reset" />}
-      />
-      <Route path="*" element={<Navigate replace to="/login" />} />
-    </Routes>
+    <Suspense fallback={<p role="status">Loading…</p>}>
+      <Routes>
+        <Route path="/login" element={<AuthForm key="login" mode="login" />} />
+        <Route
+          path="/register"
+          element={<AuthForm key="register" mode="register" />}
+        />
+        <Route
+          path="/forgot-password"
+          element={<AuthForm key="reset" mode="reset" />}
+        />
+        <Route path="*" element={<Navigate replace to="/login" />} />
+      </Routes>
+    </Suspense>
   )
 }
 
