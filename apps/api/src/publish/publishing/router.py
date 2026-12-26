@@ -18,12 +18,19 @@ from publish.workspaces.dependencies import Owner
 router = APIRouter(prefix="/workspaces/{workspace_id}")
 
 
+class PublicationView(Publication):
+    scheduled_at: datetime | None = None
+
+
 @router.get("/posts/{post_id}/publications")
 def results(
     request: Request, workspace_id: str, post_id: DocumentId, owner: Owner
-) -> list[Publication]:
+) -> list[PublicationView]:
     root = workspace(workspace_id)
-    items = publications(root, load(root.collection("posts").document(post_id)))
+    items = [
+        PublicationView(**item.model_dump())
+        for item in publications(root, load(root.collection("posts").document(post_id)))
+    ]
     for i, item in enumerate(items):
         if item.job_id and item.status in ("pending", "publishing"):
             job = request.app.state.atlas.get_job(UUID(item.job_id))
@@ -31,7 +38,14 @@ def results(
                 if job.status == "cancelled":
                     item.status = "cancelled"
                 else:
-                    items[i] = apply_result(item, job)
+                    items[i] = PublicationView(**apply_result(item, job).model_dump())
+                    if (
+                        job.status == "pending"
+                        and job.scheduled_at
+                        and job.scheduled_at > datetime.now(UTC)
+                    ):
+                        items[i].scheduled_at = job.scheduled_at
+                        items[i].status = "scheduled"
     return items
 
 

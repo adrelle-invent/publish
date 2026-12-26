@@ -694,6 +694,12 @@ def test_schedule_management(api: TestClient):
 
     assert api.get(base + "/calendar", headers=other, params=params).status_code == 404
     assert len(entries()) == 1 and entries()[0]["generation"] == 0
+    preview = api.get(path + "/publications", headers=headers).json()
+    assert all(
+        item["status"] == "scheduled"
+        and datetime.fromisoformat(item["scheduled_at"]) == when
+        for item in preview
+    )
     later = when + timedelta(hours=3)
     assert (
         api.patch(

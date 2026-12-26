@@ -18,6 +18,7 @@ export interface Post extends Draft {
   publication_ids: string[]
 }
 export interface Publication {
+  scheduled_at?: string | null
   job_id?: string | null
   id: string
   post_id: string

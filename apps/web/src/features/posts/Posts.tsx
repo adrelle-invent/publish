@@ -1,3 +1,4 @@
+import { localInput } from './schedule'
 import { useEffect, useState, useRef } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import { api } from '../../lib/api'
@@ -431,6 +432,18 @@ export function Results(props: Context) {
       {results?.map((item) => (
         <article className="card p-5" key={item.id}>
           <Outcome item={item} />
+          {item.scheduled_at && (
+            <Link
+              className="mt-3 block text-sm underline"
+              to={
+                '/calendar?month=' +
+                localInput(new Date(item.scheduled_at)).slice(0, 7)
+              }
+            >
+              Scheduled for {new Date(item.scheduled_at).toLocaleString()} ·
+              Manage in calendar
+            </Link>
+          )}
           {item.job_id && (
             <Execution {...props} jobId={item.job_id} refresh={version} />
           )}
