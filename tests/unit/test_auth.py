@@ -25,3 +25,17 @@ def test_bearer(expiry: int, code: int) -> None:
     ):
         response = client.get("/", headers={"Authorization": "Bearer test"})
         assert response.status_code == code
+
+
+def test_emulator_rejected_outside_local_mode() -> None:
+    from publish.config import Settings
+    from publish.main import create_app
+
+    settings = Settings.model_validate(
+        {"APP_ENV": "production", "FIREBASE_EMULATOR_HOST": "localhost"}
+    )
+    with (
+        pytest.raises(RuntimeError, match="Emulators require local mode"),
+        TestClient(create_app(settings)),
+    ):
+        pass

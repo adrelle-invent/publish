@@ -88,3 +88,34 @@ def test_ownership(api: TestClient) -> None:
     assert api.patch(target, headers=first, json={"name": " Mine "}).status_code == 200
     assert api.get(target, headers=first).json()["name"] == "Mine"
     assert api.get(url, headers=second).json()[0]["id"] != rows[0]["id"]
+
+
+def test_password_reset(api: TestClient) -> None:
+    email = f"{uuid4()}@example.com"
+    with httpx.Client(base_url="http://127.0.0.1:9099", timeout=10) as client:
+
+        def account(action: str, **fields: str) -> httpx.Response:
+            return client.post(
+                f"/identitytoolkit.googleapis.com/v1/accounts:{action}?key=demo-publish",
+                json={**fields, "returnSecureToken": True},
+            )
+
+        original = uuid4().hex
+        updated = uuid4().hex
+        account("signUp", email=email, password=original).raise_for_status()
+        account(
+            "sendOobCode", email=email, requestType="PASSWORD_RESET"
+        ).raise_for_status()
+        codes = client.get("/emulator/v1/projects/demo-publish/oobCodes").json()[
+            "oobCodes"
+        ]
+        code = next(item["oobCode"] for item in codes if item["email"] == email)
+        account("resetPassword", oobCode=code, newPassword=updated).raise_for_status()
+        assert (
+            account("signInWithPassword", email=email, password=original).status_code
+            == 400
+        )
+        signed = account("signInWithPassword", email=email, password=updated)
+        signed.raise_for_status()
+        headers = {"Authorization": "Bearer " + signed.json()["idToken"]}
+        assert api.post("/api/v1/auth/bootstrap", headers=headers).status_code == 200

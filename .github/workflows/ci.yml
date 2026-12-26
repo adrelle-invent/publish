@@ -29,8 +29,9 @@ jobs:
       - run: make setup
       - run: make check
       - run: docker compose --env-file .env --env-file apps/api/.env -f infra/docker-compose.yml --profile firebase config --quiet
-      - run: make up
+      - run: make up-full
       - run: make integration
+      - run: make auth-test
       - name: Verify the browser-facing proxy
         run: curl --fail --retry 3 http://127.0.0.1:5173/api/health/ready
       - if: always()
