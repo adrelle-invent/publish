@@ -1,0 +1,345 @@
+import { useEffect, useState, useRef } from 'react'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
+import { api } from '../../lib/api'
+import {
+  describe,
+  type Context,
+  type ListResult,
+  type Post,
+  type Publication,
+} from './types'
+import { ImagePreview } from './ImagePreview'
+
+function Status({ value }: { value: string }) {
+  const tone =
+    value === 'published'
+      ? 'success'
+      : value === 'failed'
+        ? 'danger'
+        : value === 'draft'
+          ? 'neutral'
+          : 'warning'
+  return (
+    <span className={'badge badge-' + tone}>{value.replaceAll('_', ' ')}</span>
+  )
+}
+
+function useList<T extends { id: string }>(
+  { user, workspaceId }: Context,
+  resource: string,
+) {
+  const [items, setItems] = useState<T[]>([])
+  const [cursor, setCursor] = useState<string | null>()
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(true)
+  const active = useRef<AbortController | null>(null)
+  const path = 'workspaces/' + workspaceId + '/' + resource
+  useEffect(() => {
+    const ctrl = new AbortController()
+    void api<ListResult<T>>(user, path, ctrl.signal)
+      .then((page) => {
+        if (!ctrl.signal.aborted) {
+          setItems(page.items)
+          setCursor(page.next_cursor)
+        }
+      })
+      .catch(() => {
+        if (!ctrl.signal.aborted) setError('Unable to load activity.')
+      })
+      .finally(() => {
+        if (!ctrl.signal.aborted) setBusy(false)
+      })
+    return () => {
+      ctrl.abort()
+      active.current?.abort()
+    }
+  }, [path, user])
+  async function more() {
+    setBusy(true)
+    setError('')
+    active.current = new AbortController()
+    try {
+      const page = await api<ListResult<T>>(
+        user,
+        path + (cursor ? '?cursor=' + cursor : ''),
+        active.current.signal,
+      )
+      setItems((old) => [...old, ...page.items])
+      setCursor(page.next_cursor)
+    } catch {
+      setError('Unable to load activity.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const footer = (
+    <>
+      {error && <p role="alert">{error}</p>}
+      {busy ? (
+        <p role="status">Loading…</p>
+      ) : cursor || error ? (
+        <button className="button button-outline" onClick={() => void more()}>
+          {error ? 'Retry' : 'Load more'}
+        </button>
+      ) : null}
+    </>
+  )
+  return {
+    items,
+    setItems,
+    footer,
+    loaded: cursor !== undefined,
+    hasMore: !!cursor,
+  }
+}
+
+export function Posts(props: Context) {
+  const [params] = useSearchParams()
+  const view = params.get('view') ?? 'all'
+  const { items, setItems, loaded, hasMore, footer } = useList<Post>(
+    props,
+    'posts',
+  )
+  const [error, setError] = useState('')
+  const [removing, setRemoving] = useState('')
+  async function remove(post: Post) {
+    if (!window.confirm('Delete this draft? This cannot be undone.')) return
+    setRemoving(post.id)
+    setError('')
+    const base = 'workspaces/' + props.workspaceId
+    try {
+      await api(
+        props.user,
+        base + '/posts/' + post.id + '?revision=' + post.revision,
+        new AbortController().signal,
+        'DELETE',
+      )
+      setItems((old) => old.filter((p) => p.id !== post.id))
+      if (post.media_ids[0])
+        void api(
+          props.user,
+          base + '/media/' + post.media_ids[0],
+          new AbortController().signal,
+          'DELETE',
+        ).catch(() => {})
+    } catch {
+      setError('Unable to delete. Refresh to check the current draft.')
+    } finally {
+      setRemoving('')
+    }
+  }
+  const visible = items.filter(
+    (p) =>
+      view === 'all' ||
+      p.status === view ||
+      (view === 'failed' &&
+        ['partially_published', 'unknown'].includes(p.status)),
+  )
+  return (
+    <section className="grid gap-5">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-semibold">Posts</h1>
+        <Link className="button button-primary" to="/compose">
+          Create post
+        </Link>
+      </header>
+      <nav
+        aria-label="Post filters"
+        className="flex flex-wrap items-center gap-2"
+      >
+        {Object.entries({
+          all: 'All',
+          draft: 'Drafts',
+          published: 'Published',
+          failed: 'Needs attention',
+        }).map(([key, label]) => (
+          <Link
+            key={key}
+            aria-current={view === key ? 'page' : undefined}
+            className={
+              'button ' + (view === key ? 'button-secondary' : 'button-ghost')
+            }
+            to={'/posts?view=' + key}
+          >
+            {label}
+          </Link>
+        ))}
+        <Link className="ml-auto text-sm underline" to="/publications">
+          Publication history
+        </Link>
+      </nav>
+      {error && <p role="alert">{error}</p>}
+      {loaded && !visible.length && (
+        <p className="card p-7">
+          {hasMore
+            ? 'No matches in the posts loaded so far.'
+            : 'No posts in this view.'}
+        </p>
+      )}
+      {!!visible.length && (
+        <ul className="card divide-y divide-border">
+          {visible.map((post) => (
+            <li
+              key={post.id}
+              className="flex flex-wrap items-center justify-between gap-4 p-5"
+            >
+              <div className="min-w-0 flex-1 basis-60">
+                <Status value={post.status} />
+                <p className="my-2 line-clamp-2 break-words font-medium">
+                  {describe(post)}
+                </p>
+                <small className="text-neutral-foreground">
+                  {new Date(post.updated_at).toLocaleString()} ·{' '}
+                  {post.account_ids.length}{' '}
+                  {post.account_ids.length === 1 ? 'Page' : 'Pages'}
+                </small>
+              </div>
+              {post.status === 'draft' ? (
+                <div className="flex gap-2">
+                  <Link
+                    to={'/compose/' + post.id}
+                    className="button button-outline"
+                  >
+                    Edit draft
+                  </Link>
+                  <button
+                    disabled={!!removing}
+                    className="button button-ghost"
+                    onClick={() => void remove(post)}
+                  >
+                    Delete
+                  </button>
+                </div>
+              ) : (
+                <Link
+                  className="button button-outline"
+                  to={'/posts/' + post.id}
+                >
+                  View results
+                </Link>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {footer}
+    </section>
+  )
+}
+
+function Outcome({ item }: { item: Publication }) {
+  return (
+    <div className="grid gap-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <strong className="break-all">{item.account_name}</strong>
+        <Status value={item.status} />
+        {item.mode === 'mock' && <span className="badge badge-info">Demo</span>}
+      </div>
+      <small className="text-neutral-foreground">
+        {new Date(item.updated_at).toLocaleString()}
+      </small>
+      {item.external_post_id && (
+        <small className="break-all">Post ID · {item.external_post_id}</small>
+      )}
+      {item.error_message && <p className="text-sm">{item.error_message}</p>}
+    </div>
+  )
+}
+
+export function History(props: Context) {
+  const { items, loaded, footer } = useList<Publication>(props, 'publications')
+  return (
+    <section className="grid gap-5">
+      <h1 className="text-3xl font-semibold">Publication history</h1>
+      {loaded && !items.length && <p>No publication attempts yet.</p>}
+      {items.map((item) => (
+        <article key={item.id} className="card gap-3 p-5">
+          <Outcome item={item} />
+          <p className="line-clamp-2 break-words">
+            {describe(item.content_snapshot)}
+          </p>
+          <Link className="text-sm underline" to={'/posts/' + item.post_id}>
+            View results
+          </Link>
+        </article>
+      ))}
+      {footer}
+    </section>
+  )
+}
+
+export function Results(props: Context) {
+  const { postId } = useParams()
+  const { state } = useLocation()
+  const { workspaceId, user } = props
+  const [results, setResults] = useState<Publication[]>()
+  const [error, setError] = useState(false)
+  const [refresh, setRefresh] = useState(0)
+  useEffect(() => {
+    const ctrl = new AbortController()
+    void api<Publication[]>(
+      user,
+      'workspaces/' + workspaceId + '/posts/' + postId + '/publications',
+      ctrl.signal,
+    )
+      .then((data) => {
+        if (!ctrl.signal.aborted) {
+          setResults(data)
+          setError(false)
+        }
+      })
+      .catch(() => {
+        if (!ctrl.signal.aborted) setError(true)
+      })
+    return () => ctrl.abort()
+  }, [user, workspaceId, postId, refresh])
+  const draft = results?.[0]?.content_snapshot
+  return (
+    <section className="grid gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-semibold">Publication results</h1>
+        <Link className="button button-outline" to="/posts">
+          All posts
+        </Link>
+      </div>
+      {state?.warn && (
+        <p role="alert">
+          The publish request could not be confirmed. Check each Page before
+          trying again.
+        </p>
+      )}
+      {error ? (
+        <p role="alert">Unable to load publication results.</p>
+      ) : !results ? (
+        <p role="status">Loading…</p>
+      ) : !results.length ? (
+        <p>
+          No publication recorded.{' '}
+          <Link className="underline" to={'/compose/' + postId}>
+            Review draft
+          </Link>
+        </p>
+      ) : null}
+      {draft && (
+        <article className="card">
+          <p className="whitespace-pre-wrap break-words p-5">{draft.content}</p>
+          {draft.link_url && <p className="break-all p-5">{draft.link_url}</p>}
+          {draft.media_ids[0] && (
+            <ImagePreview {...props} image={draft.media_ids[0]} />
+          )}
+        </article>
+      )}
+      {results?.map((item) => (
+        <article className="card p-5" key={item.id}>
+          <Outcome item={item} />
+        </article>
+      ))}
+      <button
+        className="button button-outline justify-self-start"
+        onClick={() => setRefresh((n) => n + 1)}
+      >
+        Refresh results
+      </button>
+    </section>
+  )
+}

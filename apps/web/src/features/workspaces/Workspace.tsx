@@ -1,3 +1,5 @@
+import { Composer } from '../posts/Composer'
+import { Posts, Results, History } from '../posts/Posts'
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Navigate, Route, Routes } from 'react-router'
 import { signOut, type User } from 'firebase/auth'
@@ -121,11 +123,17 @@ export function WorkspaceApp({ user }: { user: User }) {
             <Brand />
           </Link>
           <nav
-            className="order-last flex w-full gap-5 text-sm sm:order-none sm:w-auto sm:pl-6"
+            className="order-last flex w-full flex-wrap gap-4 text-sm md:order-none md:w-auto md:pl-6"
             aria-label="Workspace"
           >
             <NavLink className="aria-[current=page]:font-bold" to="/">
               Overview
+            </NavLink>
+            <NavLink className="aria-[current=page]:font-bold" to="/compose">
+              Compose
+            </NavLink>
+            <NavLink className="aria-[current=page]:font-bold" to="/posts">
+              Posts
             </NavLink>
             <NavLink className="aria-[current=page]:font-bold" to="/accounts">
               Accounts
@@ -153,7 +161,7 @@ export function WorkspaceApp({ user }: { user: User }) {
           </details>
         </div>
       </header>
-      <main className="mx-auto max-w-3xl px-5 py-12">
+      <main className="mx-auto max-w-5xl px-5 py-10">
         {error ? (
           <section className="card items-start gap-4 p-6">
             <p role="alert">{error}</p>
@@ -171,6 +179,30 @@ export function WorkspaceApp({ user }: { user: User }) {
           <p role="status">Opening your workspace…</p>
         ) : (
           <Routes>
+            <Route
+              path="/compose"
+              element={
+                <Composer key="new" user={user} workspaceId={workspace.id} />
+              }
+            />
+            <Route
+              path="/compose/:postId"
+              element={
+                <Composer key="edit" user={user} workspaceId={workspace.id} />
+              }
+            />
+            <Route
+              path="/posts"
+              element={<Posts user={user} workspaceId={workspace.id} />}
+            />
+            <Route
+              path="/posts/:postId"
+              element={<Results user={user} workspaceId={workspace.id} />}
+            />
+            <Route
+              path="/publications"
+              element={<History user={user} workspaceId={workspace.id} />}
+            />
             <Route
               path="/"
               element={
