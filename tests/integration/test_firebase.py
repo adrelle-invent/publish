@@ -445,3 +445,93 @@ def test_immediate_publication(api: TestClient, ambiguous: bool) -> None:
     assert results[0]["external_post_id"] == "demo_123"
     assert results[1]["status"] == ("unknown" if ambiguous else "failed")
     assert len(api.get(base + "/publications", headers=headers).json()["items"]) == 2
+
+
+def test_publish_guards(api: TestClient) -> None:
+    from unittest.mock import patch
+
+    from publish.integrations.facebook.mock import MockFacebook
+
+    headers, base, targets = draft_targets(api)
+    posts = base + "/posts"
+    assert (
+        api.post(posts, headers=headers, json={"account_ids": targets * 3}).status_code
+        == 422
+    )
+    assert (
+        api.post(
+            posts, headers=headers, json={"account_ids": [targets[0], targets[0]]}
+        ).status_code
+        == 422
+    )
+    assert (
+        api.post(posts, headers=headers, json={"media_ids": ["missing"]}).status_code
+        == 422
+    )
+    assert (
+        api.post(
+            posts,
+            headers=headers,
+            json={"media_ids": ["a"], "link_url": "https://example.org"},
+        ).status_code
+        == 422
+    )
+    post = api.post(
+        posts, headers=headers, json={"account_ids": targets, "content": "Live guard"}
+    ).json()
+    url = posts + "/" + post["id"]
+    with patch.object(MockFacebook, "publishing_enabled", False):
+        assert (
+            api.post(
+                url + "/publish", headers=headers, json={"revision": 1}
+            ).status_code
+            == 409
+        )
+        assert api.get(url, headers=headers).json()["status"] == "draft"
+    api.delete(base + "/accounts/" + targets[0], headers=headers)
+    assert (
+        api.post(url + "/publish", headers=headers, json={"revision": 1}).status_code
+        == 409
+    )
+    assert api.get(url + "/publications", headers=headers).json() == []
+
+
+def test_edit_during_reservation_preserves_draft(api: TestClient) -> None:
+    from unittest.mock import patch
+
+    from google.cloud.firestore_v1.batch import WriteBatch
+
+    from publish.integrations.facebook.mock import MockFacebook
+
+    headers, base, targets = draft_targets(api)
+    post = api.post(
+        base + "/posts",
+        headers=headers,
+        json={"content": "Original", "account_ids": targets},
+    ).json()
+    url = base + "/posts/" + post["id"]
+    commit = WriteBatch.commit
+
+    def edit_then_commit(batch: WriteBatch, timeout: float) -> object:
+        # Simulate a second editor saving after the publisher reads the draft.
+        with patch.object(WriteBatch, "commit", commit):
+            edit = api.patch(
+                url, headers=headers, json={"revision": 1, "content": "Revised"}
+            )
+            assert edit.status_code == 200
+        return commit(batch, timeout=timeout)
+
+    with (
+        patch.object(WriteBatch, "commit", edit_then_commit),
+        patch.object(MockFacebook, "publish") as provider,
+    ):
+        response = api.post(url + "/publish", headers=headers, json={"revision": 1})
+        assert response.status_code == 409
+        provider.assert_not_called()
+    saved = api.get(url, headers=headers).json()
+    assert (saved["status"], saved["content"], saved["revision"]) == (
+        "draft",
+        "Revised",
+        2,
+    )
+    assert api.get(base + "/publications", headers=headers).json()["items"] == []

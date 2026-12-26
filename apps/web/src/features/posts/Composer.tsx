@@ -89,7 +89,10 @@ function Editor({
     return () => window.removeEventListener('beforeunload', warn)
   }, [modified, busy])
   useEffect(() => () => controller.current?.abort(), [])
-  const options = targets.accounts.filter(canPublish)
+  const options =
+    targets.publishing_enabled === false
+      ? []
+      : targets.accounts.filter(canPublish)
   const chosen = options.filter((a) => selected.includes(a.id))
   const preview = chosen[0]?.name ?? 'Your Facebook Page'
   const valid =
@@ -212,11 +215,15 @@ function Editor({
                 Demo mode · No posts will be sent to Facebook.
               </p>
             )}
-            {options.length === 0 && (
-              <p className="text-sm">
-                Connect a Page with publishing access to publish. You can still
-                save a draft.
-              </p>
+            {targets.publishing_enabled === false ? (
+              <p>Publishing is disabled. You can still save drafts.</p>
+            ) : (
+              options.length === 0 && (
+                <p className="text-sm">
+                  Connect a Page with publishing access to publish. You can
+                  still save a draft.
+                </p>
+              )
             )}
             <div className="grid gap-2">
               {options.map((a) => (

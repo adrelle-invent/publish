@@ -13,6 +13,8 @@ from publish.integrations.base import (
 
 
 class MockFacebook:
+    publishing_enabled = True
+
     def __init__(self, failure: Failure | None = None):
         self.failure: Failure | None = failure
 

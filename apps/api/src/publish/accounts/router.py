@@ -42,6 +42,7 @@ def accounts(workspace_id: str, owner: Owner, config: Config) -> dict:
     items = [Account.model_validate(r.to_dict()) for r in rows]
     return {
         "mode": config.mode,
+        "publishing_enabled": config.provider.publishing_enabled,
         "accounts": [
             item
             for item in items

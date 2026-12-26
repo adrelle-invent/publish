@@ -39,6 +39,7 @@ export interface Target {
   capabilities: string[]
 }
 export interface AccountList {
+  publishing_enabled?: boolean
   mode: 'mock' | 'live'
   accounts: Target[]
 }

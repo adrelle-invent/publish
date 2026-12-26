@@ -2,6 +2,7 @@ from datetime import UTC, datetime
 
 from fastapi import HTTPException
 from firebase_admin import firestore
+from google.api_core.exceptions import Aborted, Conflict, FailedPrecondition
 from google.cloud.firestore_v1 import DocumentReference, Transaction, transactional
 
 from publish.posts.models import Draft, Post
@@ -10,70 +11,87 @@ from publish.publishing.models import Publication, aggregate
 
 
 def reserve(
-    root: DocumentReference, post_id: str, revision: int, mode: str
+    root: DocumentReference,
+    post_id: str,
+    revision: int,
+    mode: str,
+    enabled: bool = True,
 ) -> tuple[Post, list[Publication]]:
-    """Only the transaction that first locks this revision receives work."""
+    """Only the batch that transitions this saved revision receives work."""
     ref = root.collection("posts").document(post_id)
 
-    @transactional
-    def claim(tx: Transaction) -> tuple[Post, list[Publication]]:
-        post = load(ref, tx)
-        if post.revision != revision:
-            raise HTTPException(409, "Draft has changed")
-        if post.status != "draft":
-            return post, []
-        if not post.account_ids or not (
-            post.content.strip() or post.link_url or post.media_ids
-        ):
-            raise HTTPException(422, "Select a Page and add content")
-        snapshot = Draft.model_validate(
-            post.model_dump(include=set(Draft.model_fields))
+    db = firestore.client()
+    current = ref.get(timeout=5)
+    if not current.exists:
+        raise HTTPException(404, "Post unavailable")
+    post = Post.model_validate(current.to_dict())
+    if post.revision != revision:
+        raise HTTPException(409, "Draft has changed")
+    if post.status != "draft":
+        return post, []
+    if not enabled:
+        raise HTTPException(409, "Publishing disabled")
+    if not post.account_ids or not (
+        post.content.strip() or post.link_url or post.media_ids
+    ):
+        raise HTTPException(422, "Select a Page and add content")
+    snapshot = Draft.model_validate(post.model_dump(include=set(Draft.model_fields)))
+    now = datetime.now(UTC)
+    jobs = []
+    for target in post.account_ids:
+        account = (
+            root.collection("social_accounts").document(target).get(timeout=5).to_dict()
         )
-        now = datetime.now(UTC)
-        jobs = []
-        for target in post.account_ids:
-            account = (
-                root.collection("social_accounts")
-                .document(target)
-                .get(transaction=tx, timeout=5)
-                .to_dict()
+        if (
+            not account
+            or account["mode"] != mode
+            or account["status"] != "connected"
+            or "create_content" not in account["capabilities"]
+            or (mode == "live" and "publish" not in account["capabilities"])
+        ):
+            raise HTTPException(
+                409, "Reconnect the selected Pages with publishing access"
             )
-            if (
-                not account
-                or account["mode"] != mode
-                or account["status"] != "connected"
-                or "create_content" not in account["capabilities"]
-                or (mode == "live" and "publish" not in account["capabilities"])
-            ):
-                raise HTTPException(
-                    409, "Reconnect the selected Pages with publishing access"
-                )
-            key = f"{post_id}_{revision}_{target}"
-            jobs.append(
-                Publication(
-                    id=key,
-                    post_id=post_id,
-                    post_revision=revision,
-                    account_id=target,
-                    account_name=account["name"],
-                    mode=account["mode"],
-                    content_snapshot=snapshot,
-                    idempotency_key=key,
-                    created_at=now,
-                    updated_at=now,
-                )
+        key = f"{post_id}_{revision}_{target}"
+        jobs.append(
+            Publication(
+                id=key,
+                post_id=post_id,
+                post_revision=revision,
+                account_id=target,
+                account_name=account["name"],
+                mode=account["mode"],
+                content_snapshot=snapshot,
+                idempotency_key=key,
+                created_at=now,
+                updated_at=now,
             )
-        post.publication_ids = [job.id for job in jobs]
-        post.status = "publishing"
-        post.updated_at = now
-        for job in jobs:
-            tx.create(
-                root.collection("publications").document(job.id), job.model_dump()
-            )
-        tx.set(ref, post.model_dump())
-        return post, jobs
-
-    return claim(firestore.client().transaction())
+        )
+    post.publication_ids = [job.id for job in jobs]
+    post.status = "publishing"
+    post.updated_at = now
+    # Atomically compare the saved version and create all targets without
+    # upgrading competing read locks on the same draft.
+    batch = db.batch()
+    batch.update(
+        ref,
+        {
+            "status": post.status,
+            "updated_at": now,
+            "publication_ids": post.publication_ids,
+        },
+        option=db.write_option(last_update_time=current.update_time),
+    )
+    for job in jobs:
+        batch.create(root.collection("publications").document(job.id), job.model_dump())
+    try:
+        batch.commit(timeout=8)
+    except (Conflict, FailedPrecondition, Aborted):
+        winner = load(ref)
+        if winner.revision == revision and winner.status != "draft":
+            return winner, []
+        raise HTTPException(409, "Draft changed during submission") from None
+    return post, jobs
 
 
 def publications(root: DocumentReference, post: Post) -> list[Publication]:

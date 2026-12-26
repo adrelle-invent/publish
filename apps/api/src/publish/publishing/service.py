@@ -40,7 +40,9 @@ def publish_now(
     workspace_id: str, post_id: str, revision: int, config: Connections
 ) -> list[Publication]:
     root = workspace(workspace_id)
-    post, claimed = reserve(root, post_id, revision, config.mode)
+    post, claimed = reserve(
+        root, post_id, revision, config.mode, config.provider.publishing_enabled
+    )
     if not claimed:
         return publications(root, post)
     message = Message(content=post.content.strip(), link=post.link_url)

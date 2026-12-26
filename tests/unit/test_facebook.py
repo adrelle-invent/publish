@@ -162,3 +162,40 @@ def test_ambiguous_post(status: int) -> None:
         pytest.raises(UnknownOutcome),
     ):
         send(client, "v27.0", "1", "page", Message(content="hello"))
+
+
+@pytest.mark.parametrize("approved", [False, True])
+def test_requested_and_granted_publish_permission(approved: bool) -> None:
+    from publish.integrations.facebook.adapter import Facebook
+
+    def handle(req: httpx.Request) -> httpx.Response:
+        if req.method == "POST":
+            return httpx.Response(200, json={"access_token": "demo"})
+        if req.url.path.endswith("/permissions"):
+            grants = ["pages_read_engagement", "pages_show_list"]
+            if approved:
+                grants.append("pages_manage_posts")
+            return httpx.Response(
+                200,
+                json={"data": [{"permission": p, "status": "granted"} for p in grants]},
+            )
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {
+                        "id": "1",
+                        "name": "Page",
+                        "tasks": ["CREATE_CONTENT"],
+                        "access_token": "token",
+                    }
+                ]
+            },
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(handle)) as client:
+        settings = config()
+        settings.FACEBOOK_PUBLISH_ENABLED = True
+        adapter = Facebook(settings, client)
+        assert "pages_manage_posts" in adapter.authorize("nonce")
+        assert adapter.discover("code")[0].can_publish is approved
