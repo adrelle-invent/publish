@@ -598,3 +598,55 @@ def test_compose_worker() -> None:
             job = client.get(base + "/jobs/" + key).json()
             assert job["status"] == "completed" and job["attempt_count"] == 1
             assert job["result"]["data"]["external_post_id"].startswith("demo_")
+
+
+def test_interrupted_submission_and_projection(api: TestClient) -> None:
+    from functools import partial
+    from typing import Any
+    from unittest.mock import patch
+    from uuid import UUID
+
+    from psycopg import OperationalError
+
+    from publish.atlas.broker import celery_app, send
+    from publish.publishing.tasks import project
+
+    headers, base, targets = draft_targets(api)
+    post = api.post(
+        base + "/posts",
+        headers=headers,
+        json={"account_ids": targets[:1], "content": "Recover"},
+    ).json()
+    path = base + "/posts/" + post["id"]
+    app: Any = api.app
+    atlas = app.state.atlas
+
+    def submit():
+        return api.post(path + "/publish", headers=headers, json={"revision": 1})
+
+    with (
+        patch.object(atlas, "connect", side_effect=OperationalError()),
+        patch.object(atlas, "dispatch") as dispatch,
+    ):
+        assert submit().status_code == 503
+        dispatch.assert_not_called()
+    with (
+        celery_app("redis://127.0.0.1:1/0") as offline,
+        patch.object(atlas, "dispatch", partial(send, offline)),
+    ):
+        response = submit()
+        assert response.status_code == 202
+        key = UUID(response.json()["publications"][0]["job_id"])
+        assert atlas.get_job(key).status == "pending"
+    with patch.object(atlas, "dispatch") as dispatch:
+        assert submit().json()["publications"][0]["job_id"] == str(key)
+        dispatch.assert_called_once_with(key)
+    job = atlas.execute(key, "test")
+    assert job.status == "completed"
+    assert api.get(path, headers=headers).json()["status"] == "publishing"
+    results = api.get(path + "/publications", headers=headers).json()
+    assert results[0]["status"] == "published"
+    project(job)
+    project(job)
+    assert api.get(path, headers=headers).json()["status"] == "published"
+    assert atlas.execute(key, "duplicate") is None

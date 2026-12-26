@@ -31,12 +31,12 @@ build:
 	$(COMPOSE) build
 
 lint:
-	$(API) ruff check src ../../tests
-	$(API) ruff format --check src ../../tests
+	$(API) ruff check src migrations ../../tests
+	$(API) ruff format --check src migrations ../../tests
 	cd apps/web && npm run lint
 
 format:
-	$(API) ruff format src ../../tests
+	$(API) ruff format src migrations ../../tests
 
 typecheck:
 	$(API) pyright
