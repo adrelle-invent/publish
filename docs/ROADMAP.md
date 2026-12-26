@@ -8,10 +8,10 @@
 | 3 | Immediate publishing implemented and mock tested. Live verification pending |
 | 4 | Complete — Persistent Atlas jobs, claims, attempts, history and Celery dispatch |
 | 5 | Complete — Scheduling, outbox, cancellation, calendar and rescheduling |
-| 6 | Retry policy, leases, recovery, replay and provider reconciliation |
-| 7 | Durable event delivery and Firestore synchronization |
-| 8 | Tracing, metrics and dashboards |
-| 9 | Synthetic reliability benchmarks from 1,000 to 1,000,000 jobs per day |
-| 10 | Hardening, restore drills, deployment, rollback and personal production use |
+| 6 | Implemented and locally tested — Retry policy, leases, recovery, replay and provider reconciliation |
+| 7 | Implemented and locally tested — Durable event delivery and Firestore synchronization |
+| 8 | Verified locally — Tracing, metrics and dashboards |
+| 9 | [Synthetic runs](benchmarks/README.md) completed. Top arrival rate exceeded sustained throughput |
+| 10 | [Local readiness](OPERATIONS.md) and PostgreSQL restore verified. Live deployment excluded |
 
 Review each milestone and obtain approval before implementation. Evaluate Atlas extraction after production use.

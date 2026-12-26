@@ -21,6 +21,6 @@ docker compose --env-file .env --env-file apps/api/.env --env-file apps/web/.env
   -f infra/docker-compose.yml -f infra/firebase-live.yml up -d --build --wait
 ```
 
-The override uses PROJECT_ID from the web configuration and mounts the credential file read-only in the API and worker. It leaves Facebook disabled unless LIVE_FACEBOOK_MODE=live is explicitly set with the required provider configuration. For a host API, use the matching FIREBASE_PROJECT_ID, leave FIREBASE_EMULATOR_HOST empty, set FACEBOOK_MODE=disabled and provide Application Default Credentials directly.
+The override uses PROJECT_ID from the web configuration and mounts the credential file read-only in the API, worker and projector. It leaves Facebook disabled unless LIVE_FACEBOOK_MODE=live is explicitly set with the required provider configuration. For a host API, use the matching FIREBASE_PROJECT_ID, leave FIREBASE_EMULATOR_HOST empty, set FACEBOOK_MODE=disabled and provide Application Default Credentials directly.
 
 If the Google popup succeeds but the workspace cannot open, verify that the API uses the same project and has access to Firestore. Switching from demo to live authentication requires a fresh sign-in.

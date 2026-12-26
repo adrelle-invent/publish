@@ -48,7 +48,7 @@ The authenticated composer saves workspace-scoped drafts under workspaces/{id}/p
 
 The immediate publishing service reads the draft and selected accounts. A conditional Firestore batch changes the draft to publishing and creates immutable content snapshots under workspaces/{id}/publications. The batch assigns a job UUID per Page. Concurrent submissions reuse these identifiers and the workspace-scoped idempotency keys. Provider calls run outside the batch. Each result and the aggregate post status are persisted together. Unknown outcomes require inspection.
 
-The mock and live adapters use the same delivery interface. Live publishing requires explicit configuration and granted Page permissions. See [immediate publishing](PUBLISHING.md) for limits and failure behavior. Automatic recovery after a worker claim remains future work.
+The mock and live adapters use the same delivery interface. Live publishing requires explicit configuration and granted Page permissions. See [immediate publishing](PUBLISHING.md) for limits and failure behavior. Expired attempts follow the recovery rules below.
 
 ## Atlas core
 
@@ -61,3 +61,15 @@ Celery carries a UUID on atlas.default with JSON serialization, late acknowledgm
 Each job and its outbox row commit together. Scheduled jobs become eligible at their UTC due time. Immediate jobs still dispatch on submission, with a ten-second recovery delay. The scheduler polls PostgreSQL once per idle second, locks one due outbox row with FOR UPDATE SKIP LOCKED and advances its next delivery by 30 seconds before releasing the lock. Broker I/O happens after commit. An interrupted send, a lost message or a slow queue can cause repeated delivery until a worker atomically claims the job and removes the outbox row.
 
 Schedule changes lock all Page jobs in UUID order. Every job must be unclaimed and match the caller's generation. Rescheduling increments the generation and moves the outbox deadlines. Cancellation removes the rows. Workers check the current due time and state on every delivery. A stale message cannot run a job early. The calendar reads PostgreSQL and loads matching snapshots from Firestore. A failed Firestore cancellation update may leave stale list entries while Atlas still prevents execution.
+
+## Execution recovery
+
+A worker owns the numbered attempt for a renewable 20-second lease. The heartbeat renews every five seconds, capped by a 90-second database deadline. A Celery process limit of 95 seconds bounds the task. PostgreSQL validates the lease, attempt and rate budgets before recording an irreversible operation. The live and mock budgets are separate, each allowing 300 reservations per minute and 60 per Page. These are local safeguards, independent of Meta quotas.
+
+The scheduler scans expired leases. Before the external operation marker, expiry permits a bounded retry through the outbox. After the marker, expiry is uncertain and requires review. An expired worker cannot commit a late result. The marker precedes the provider call, so an interrupted preparation can conservatively require review. A lease cannot physically stop an in-flight external request.
+
+## Durable outcomes
+
+A trigger registers terminal, replay and reconciliation events for delivery in the transaction that records the decision. The projector reserves delivery with SKIP LOCKED, loads the current Atlas job and applies a per-publication event watermark in a Firestore transaction with the aggregate status. Delivery retries back off to five minutes. The delivery checkpoint advances only after the handler succeeds. A repeated event after a process crash is safe. PostgreSQL powers the results view while the Firestore projection catches up.
+
+The HTTP trace parent is stored with each job and propagated in Celery headers. Execution, delivery and provider spans carry only selected attributes. The optional observability profile uses OpenTelemetry, Tempo, Prometheus and a provisioned Grafana dashboard. See [operations](OPERATIONS.md).

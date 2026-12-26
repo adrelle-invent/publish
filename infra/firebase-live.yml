@@ -1,5 +1,5 @@
 # Use with docker-compose.yml and the web env file. Keep Admin credentials
-# outside the repository and mount them into the API and worker containers.
+# outside the repository and mount them into the API, worker and projector containers.
 services:
   api: &live
     environment:

@@ -71,3 +71,25 @@ Implemented per-Page due times, transactional outbox recovery, a standalone sche
 Local verification passed 35 unit, five infrastructure, 19 Firebase and publishing, and 12 frontend tests. Ruff, Pyright, Oxlint, TypeScript, the production build and migration round trip passed. The isolated Firebase suite used temporary port substitutions. Four concurrent dispatchers selected one due delivery. A simulated lost message produced one execution after redelivery. Two mock Page jobs became overdue while the scheduler was stopped and both completed once after restart. Chromium verified creation, reload, cross-month rescheduling and mobile cancellation. Hosted CI and live publishing remain unverified.
 
 Next is Milestone 6, reliability and failure recovery, pending approval. A worker crash after claim still requires manual review.
+
+## Milestone 6 — Reliability
+
+Added attempt deadlines, heartbeats, fenced writes, retry classification and delays, rate limits, recovery, replay, receipt review and webhook verification. Expired workers before and after a possible write, stale completions, conflicting decisions and duplicate notifications were tested. Provider behavior and signatures were exercised locally. Live Meta verification remains open.
+
+## Milestone 7 — Events
+
+Added durable delivery checkpoints and the projector. Verified failed subscriber redelivery, duplicate suppression, Atlas-backed results and mock multi-Page status updates. A Firestore reservation made before PostgreSQL acceptance still needs the same submission to be repeated after interruption.
+
+## Milestone 8 — Observability
+
+Verified the provisioned Grafana dashboard through its API, observed Atlas metrics in Prometheus and traces in Tempo. The trace unit test checked cross-process correlation and exception redaction. Anonymous viewer access is limited to the loopback development setup.
+
+## Milestone 9 — Synthetic benchmarks
+
+The four arrival rates and bursts plus an extended run produced 1,125 terminal outcomes, 278 uncertain outcomes and no observed duplicate writes. The 720-job run could not sustain the top target. See [results and conditions](benchmarks/README.md).
+
+## Milestone 10 — Local readiness
+
+Added nonlocal revocation checks and configuration guards, shutdown windows, database timeouts, a monitor and systemd timer templates. Restored a PostgreSQL dump into a separate database and verified all 71 jobs against dispatch and attempt invariants. The monitor flagged the injected failures. See [operations and release limitations](OPERATIONS.md) for the Pillow advisory and outstanding checks.
+
+Final checks passed for 37 backend unit tests, nine infrastructure tests, 20 Firebase and publishing tests, 12 web tests, lint, type checks and production web build. The isolated Firebase suite substituted emulator ports. Concurrent first sign-in exposed transaction contention. A create-only write batch passed two focused runs and the full suite. Chromium verified mock photo and link publishing, multi-Page results, reload, history, draft deletion and mobile layout. Hosted CI and live services were not exercised. Live deployment was skipped at the user's request.

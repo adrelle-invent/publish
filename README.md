@@ -1,6 +1,8 @@
 # AD. Publish
 
-AD. Publish supports email/password authentication, personal workspaces and Facebook Page connections. Use [immediate publishing](docs/PUBLISHING.md) to save drafts, upload images and publish to connected Pages. Local publishing uses the mock adapter. Compose applies Alembic migrations and starts the Atlas scheduler and Celery worker alongside the API. See [job status and recovery](docs/PUBLISHING.md#failure-semantics).
+AD. Publish supports email/password authentication, personal workspaces and Facebook Page connections. Use [immediate publishing](docs/PUBLISHING.md) to save drafts, upload images and publish to connected Pages. Local publishing uses the mock adapter. Compose applies Alembic migrations and starts the Atlas scheduler, event projector and Celery worker alongside the API. See [job status and recovery](docs/PUBLISHING.md#failure-semantics).
+
+See [operations](docs/OPERATIONS.md) for monitoring, restore drills and release safeguards, [recovery controls](docs/PUBLISHING.md#recovery-controls) for failed or uncertain posts, and [measured limits](docs/benchmarks/README.md) for the synthetic workload.
 
 ## Start locally
 
@@ -40,8 +42,9 @@ After setup, stop any competing app containers and start only the data services.
 ```sh
 docker compose --env-file .env --env-file apps/api/.env -f infra/docker-compose.yml --profile firebase up -d --wait postgres redis firebase
 (cd apps/api && uv run alembic upgrade head)
-# Run the scheduler, worker, API and web server in separate terminals
+# Run the scheduler, projector, worker, API and web server in separate terminals
 (cd apps/api && uv run python -m publish.scheduler)
+(cd apps/api && FIREBASE_EMULATOR_HOST=127.0.0.1 uv run python -m publish.projector)
 (cd apps/api && FIREBASE_EMULATOR_HOST=127.0.0.1 uv run celery -A publish.worker:app worker --concurrency=2 --loglevel=INFO)
 (cd apps/api && FIREBASE_EMULATOR_HOST=127.0.0.1 uv run fastapi dev --port 3001)
 # In another terminal from the repository root

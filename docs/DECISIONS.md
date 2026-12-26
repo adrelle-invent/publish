@@ -37,10 +37,18 @@ Use Firebase GoogleAuthProvider and a popup on both authentication forms. Worksp
 
 - Use Psycopg 3 throughout. SQLAlchemy uses its async interface for health probes. Synchronous FastAPI handlers and prefork workers open short-lived Psycopg connections per Atlas transaction. This avoids sharing connections across forks and keeps resource management simple at the initial workload.
 - Run Alembic as a one-shot service before the API and worker. Keep the Atlas registry, persistence and Celery adapter independent of business modules.
-- Keep provider credentials and content in Firebase. Assign UUIDs during reservation so an interrupted request can reuse the same jobs. Suppress duplicate execution at claim time and disable automatic provider retries. Defer the dispatch outbox, leases and durable projection delivery to milestones 5–7.
+- Keep provider credentials and content in Firebase. Assign UUIDs during reservation so an interrupted request can reuse the same jobs. Suppress duplicate execution at claim time and disable automatic provider retries. Milestones 5–7 extend this with durable dispatch, leases and event delivery.
 
 ## Milestone 5
 
 - Use PostgreSQL timestamps and a separate polling scheduler. This keeps long delays out of Redis and permits recovery after restarts. A busy queue may receive duplicate messages, which the existing claim guard suppresses.
 - Store the original schedule separately from the current due time so a duplicate submission cannot undo an edit. Treat a post as one scheduling unit across all Pages. The first worker claim closes the edit window.
-- Keep the scheduler independent of Firebase credentials and provider adapters. The scheduler sends only job IDs and never retries a claimed provider operation.
+- Keep the scheduler independent of Firebase credentials and provider adapters. The scheduler sends only job IDs and never invokes a provider directly.
+
+## Milestones 6–10
+
+- Treat uncertain writes as a terminal review state. Only an owner can confirm an existing receipt or replay a known failure. Preserve the actor and decision in job history. Webhooks provide ordered evidence without inferring a job match from content.
+- Keep the event subscriber in a separate process with PostgreSQL checkpoints. Keep polling for results. The Firestore copy is repairable and can lag the authoritative job.
+- Use opt-in OTLP and explicit instrumentation. Avoid raw URLs, tokens, post bodies and exception messages in traces.
+- Run benchmarks on separate PostgreSQL and Redis services with a simulated provider. The extended run showed queue growth at the top rate. Defer capacity claims and tuning until longer isolated measurements.
+- Keep Atlas internal. Live deployment was excluded by the user, and production use remains a prerequisite for extraction.

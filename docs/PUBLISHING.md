@@ -55,7 +55,7 @@ List endpoints return items and next_cursor. Pass the cursor back as cursor with
 
 A single atomic Firestore batch checks the saved draft update time, reserves its revision and creates all per-Page records. If a competing edit wins, the publish request returns 409 without contacting the provider. Concurrent or repeated submissions of that same revision read existing outcomes. Only a worker holding the database claim calls the provider. A stale revision is rejected. After submission the post becomes immutable. Duplicate suppression does not extend to newly created drafts.
 
-Workers may process different Pages concurrently. The results screen refreshes every two seconds for up to 30 polls. Expand a job for execution history. A confirmed rejection is failed. A timeout, server failure, or missing success identifier is unknown. Unknown takes precedence over partial success in the aggregate status. A mixed success and confirmed rejection is partially_published. Each target retains its own result. No automatic provider retries run.
+Workers may process different Pages concurrently. The results screen refreshes every two seconds for up to 30 polls. Expand a job for execution history. A confirmed rejection is failed. A timeout, server failure, or missing success identifier is unknown. Unknown takes precedence over partial success in the aggregate status. A mixed success and confirmed rejection is partially_published. Each target retains its own result. Only safe failures qualify for automatic retry.
 
 PostgreSQL must commit all Page jobs before acceptance. Firestore and PostgreSQL have separate transactions. After a 503 or interrupted submission, resubmit the same saved revision and original scheduled time to complete registration or redispatch pending jobs. Older publications without a job ID remain read-only.
 
@@ -65,7 +65,15 @@ After a broker outage, restore Redis and check that the scheduler is running. It
 docker compose --env-file .env --env-file apps/api/.env -f infra/docker-compose.yml exec worker python -m publish.worker JOB_UUID
 ```
 
-A worker crash after claiming a job can leave it running indefinitely. The command refuses queued and running states. Check the worker logs and destination Page before taking further action. An unknown result requires manual review. The results endpoint can read committed outcomes during a Firestore projection failure, while lists may remain stale until repair.
+Expired worker claims are recovered automatically. The command refuses queued and running states. Check the worker logs and destination Page before taking further action. An unknown result requires manual review. The results endpoint can read committed outcomes during a Firestore projection failure, while lists may remain stale until repair.
+
+## Recovery controls
+
+Open a Page result and expand its job history. A retryable failure shows its next attempt time. The default automatic budget is five attempts, with exponential delay and jitter. Explicit 429 rejections respect numeric Retry-After delays. Preparation failures can retry. Credentials and permissions require operator action. Timeouts or server errors after a possible provider write remain uncertain.
+
+- **Retry failed post** submits an owner-authorized replay for a failed job. Check the Page and correct the underlying fault first. The API accepts POST /jobs/{job_id}/review with the current attempt number in the attempt field. A duplicate or stale decision returns 409. Manual replay preserves prior attempts.
+- **Verify existing Facebook post** is available for uncertain live outcomes. Inspect the actual Page including links and media. Supply the Page-qualified post ID in external_post_id alongside attempt. The API checks the Graph response, Page author, timestamp and available text. Owner confirmation is required because metadata cannot prove media identity. Missing evidence keeps the result unknown. Never create a replacement solely because a response was lost.
+- Configure the live callback at /api/v1/webhooks/facebook with FACEBOOK_WEBHOOK_TOKEN and FACEBOOK_APP_SECRET. GET verifies the subscription challenge. POST checks the signed raw body. Only Page feed receipt identifiers, action and time are retained. Duplicates and older changes cannot overwrite a newer receipt. Notifications alone cannot establish which job created a post.
 
 ## Live publishing
 
