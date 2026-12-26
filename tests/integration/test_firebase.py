@@ -351,3 +351,48 @@ def test_private_media(api: TestClient) -> None:
         == 204
     )
     assert api.delete(url, headers=headers).status_code == 204
+
+
+def draft_targets(api: TestClient) -> tuple[dict[str, str], str, list[str]]:
+    headers = register()
+    path = connect(api, headers)
+    authorize(api, headers, path)
+    accounts = api.post(
+        path + "/facebook/confirm", headers=headers, json={"page_ids": ["1", "2"]}
+    ).json()
+    return headers, path.removesuffix("/accounts"), [row["id"] for row in accounts]
+
+
+def test_reserve_revision(api: TestClient) -> None:
+    from publish.posts.repository import workspace
+    from publish.publishing.repository import reserve
+
+    headers, base, targets = draft_targets(api)
+    post = api.post(
+        base + "/posts",
+        headers=headers,
+        json={"account_ids": targets, "content": "Original"},
+    ).json()
+    root = workspace(post["workspace_id"])
+
+    def claim(_: int) -> int:
+        return len(reserve(root, post["id"], 1, "mock")[1])
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sorted(pool.map(claim, range(2))) == [0, 2]
+    url = base + "/posts/" + post["id"]
+    assert (
+        api.patch(
+            url, headers=headers, json={"revision": 1, "content": "Another"}
+        ).status_code
+        == 409
+    )
+    results = api.get(url + "/publications", headers=headers).json()
+    assert len(results) == 2
+    assert results[0]["content_snapshot"]["content"] == "Original"
+    assert (
+        api.get(
+            base + "/publications/" + results[0]["id"], headers=register()
+        ).status_code
+        == 404
+    )

@@ -18,6 +18,7 @@ from publish.integrations.facebook.adapter import Facebook
 from publish.integrations.facebook.mock import MockFacebook
 from publish.media.router import router as media_router
 from publish.posts.router import router as posts_router
+from publish.publishing.router import router as publishing_router
 from publish.users.router import router as users_router
 from publish.workspaces.router import router as workspace_router
 
@@ -86,6 +87,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(flow_router, prefix="/api/v1")
     app.include_router(accounts_router, prefix="/api/v1")
     app.include_router(posts_router, prefix="/api/v1")
+    app.include_router(publishing_router, prefix="/api/v1")
     app.include_router(media_router, prefix="/api/v1")
     return app
 

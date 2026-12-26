@@ -1,0 +1,105 @@
+from datetime import UTC, datetime
+
+from fastapi import HTTPException
+from firebase_admin import firestore
+from google.cloud.firestore_v1 import DocumentReference, Transaction, transactional
+
+from publish.posts.models import Draft, Post
+from publish.posts.repository import load
+from publish.publishing.models import Publication, aggregate
+
+
+def reserve(
+    root: DocumentReference, post_id: str, revision: int, mode: str
+) -> tuple[Post, list[Publication]]:
+    """Only the transaction that first locks this revision receives work."""
+    ref = root.collection("posts").document(post_id)
+
+    @transactional
+    def claim(tx: Transaction) -> tuple[Post, list[Publication]]:
+        post = load(ref, tx)
+        if post.revision != revision:
+            raise HTTPException(409, "Draft has changed")
+        if post.status != "draft":
+            return post, []
+        if not post.account_ids or not (
+            post.content.strip() or post.link_url or post.media_ids
+        ):
+            raise HTTPException(422, "Select a Page and add content")
+        snapshot = Draft.model_validate(
+            post.model_dump(include=set(Draft.model_fields))
+        )
+        now = datetime.now(UTC)
+        jobs = []
+        for target in post.account_ids:
+            account = (
+                root.collection("social_accounts")
+                .document(target)
+                .get(transaction=tx, timeout=5)
+                .to_dict()
+            )
+            if (
+                not account
+                or account["mode"] != mode
+                or account["status"] != "connected"
+                or "create_content" not in account["capabilities"]
+                or (mode == "live" and "publish" not in account["capabilities"])
+            ):
+                raise HTTPException(
+                    409, "Reconnect the selected Pages with publishing access"
+                )
+            key = f"{post_id}_{revision}_{target}"
+            jobs.append(
+                Publication(
+                    id=key,
+                    post_id=post_id,
+                    post_revision=revision,
+                    account_id=target,
+                    account_name=account["name"],
+                    mode=account["mode"],
+                    content_snapshot=snapshot,
+                    idempotency_key=key,
+                    created_at=now,
+                    updated_at=now,
+                )
+            )
+        post.publication_ids = [job.id for job in jobs]
+        post.status = "publishing"
+        post.updated_at = now
+        for job in jobs:
+            tx.create(
+                root.collection("publications").document(job.id), job.model_dump()
+            )
+        tx.set(ref, post.model_dump())
+        return post, jobs
+
+    return claim(firestore.client().transaction())
+
+
+def publications(root: DocumentReference, post: Post) -> list[Publication]:
+    return [
+        Publication.model_validate(
+            root.collection("publications").document(key).get(timeout=5).to_dict()
+        )
+        for key in post.publication_ids
+    ]
+
+
+def finish(root: DocumentReference, item: Publication) -> None:
+    ref = root.collection("posts").document(item.post_id)
+
+    @transactional
+    def record(tx: Transaction) -> None:
+        post = load(ref, tx)
+        states = []
+        for key in post.publication_ids:
+            row = root.collection("publications").document(key)
+            if key == item.id:
+                states.append(item.status)
+            else:
+                states.append(row.get(transaction=tx, timeout=5).get("status"))
+        item.updated_at = datetime.now(UTC)
+        tx.set(root.collection("publications").document(item.id), item.model_dump())
+        tx.update(ref, {"status": aggregate(states), "updated_at": item.updated_at})
+
+    record(firestore.client().transaction())
