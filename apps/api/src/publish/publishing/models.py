@@ -5,7 +5,9 @@ from pydantic import BaseModel
 
 from publish.posts.models import Draft, Status
 
-Outcome = Literal["pending", "publishing", "published", "failed", "unknown"]
+Outcome = Literal[
+    "cancelled", "pending", "publishing", "published", "failed", "unknown"
+]
 
 
 class Publication(BaseModel):

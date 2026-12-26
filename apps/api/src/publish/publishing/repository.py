@@ -17,6 +17,7 @@ def reserve(
     revision: int,
     mode: str,
     enabled: bool = True,
+    scheduled_at: datetime | None = None,
 ) -> tuple[Post, list[Publication]]:
     """Only the batch that transitions this saved revision receives work."""
     ref = root.collection("posts").document(post_id)
@@ -30,6 +31,8 @@ def reserve(
         raise HTTPException(409, "Draft has changed")
     if post.status != "draft":
         return post, []
+    if scheduled_at and scheduled_at <= datetime.now(UTC):
+        raise HTTPException(422, "Choose a future time")
     if not enabled:
         raise HTTPException(409, "Publishing disabled")
     if not post.account_ids or not (
@@ -70,7 +73,8 @@ def reserve(
             )
         )
     post.publication_ids = [job.id for job in jobs]
-    post.status = "publishing"
+    post.original_schedule = scheduled_at
+    post.status = "scheduled" if scheduled_at else "publishing"
     post.updated_at = now
     # Atomically compare the saved version and create all targets without
     # upgrading competing read locks on the same draft.
@@ -79,6 +83,7 @@ def reserve(
         ref,
         {
             "status": post.status,
+            "original_schedule": scheduled_at,
             "updated_at": now,
             "publication_ids": post.publication_ids,
         },

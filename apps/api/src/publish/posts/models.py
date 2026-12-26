@@ -5,7 +5,14 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl, TypeAdapter, model_v
 
 DocumentId = Annotated[str, Field(pattern=r"^[a-zA-Z0-9_-]{1,150}$")]
 Status = Literal[
-    "draft", "publishing", "published", "partially_published", "failed", "unknown"
+    "draft",
+    "scheduled",
+    "cancelled",
+    "publishing",
+    "published",
+    "partially_published",
+    "failed",
+    "unknown",
 ]
 
 
@@ -48,4 +55,5 @@ class Post(Draft):
     revision: int = 1
     created_at: datetime
     updated_at: datetime
+    original_schedule: datetime | None = None
     publication_ids: list[str] = Field(default_factory=list)

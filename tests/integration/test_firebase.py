@@ -566,10 +566,12 @@ def test_edit_during_reservation_preserves_draft(api: TestClient) -> None:
     assert api.get(base + "/publications", headers=headers).json()["items"] == []
 
 
-def test_compose_worker() -> None:
+@pytest.mark.parametrize("scheduled", [False, True])
+def test_compose_worker(scheduled: bool) -> None:
     """Exercise real HTTP, Redis and prefork workers on the local mock stack."""
     import os
     import time
+    from datetime import UTC, datetime, timedelta
 
     port = int(os.getenv("API_PORT", "3001"))
     with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=15) as client:
@@ -581,8 +583,11 @@ def test_compose_worker() -> None:
         ).json()
         path = base + "/posts/" + post["id"]
 
+        due = datetime.now(UTC) + timedelta(seconds=5)
+        body = {"revision": 1, "scheduled_at": due.isoformat() if scheduled else None}
+
         def submit():
-            response = client.post(path + "/publish", json={"revision": 1})
+            response = client.post(path + "/publish", json=body)
             assert response.status_code == 202
             return [item["job_id"] for item in response.json()["publications"]]
 
@@ -597,6 +602,8 @@ def test_compose_worker() -> None:
         for key in ids:
             job = client.get(base + "/jobs/" + key).json()
             assert job["status"] == "completed" and job["attempt_count"] == 1
+            if scheduled:
+                assert datetime.fromisoformat(job["started_at"]) >= due
             assert job["result"]["data"]["external_post_id"].startswith("demo_")
 
 
@@ -650,3 +657,69 @@ def test_interrupted_submission_and_projection(api: TestClient) -> None:
     project(job)
     assert api.get(path, headers=headers).json()["status"] == "published"
     assert atlas.execute(key, "duplicate") is None
+
+
+def test_schedule_management(api: TestClient):
+    from datetime import UTC, datetime, timedelta
+
+    headers, base, targets = draft_targets(api)
+    other = register()
+    post = api.post(
+        base + "/posts",
+        headers=headers,
+        json={"content": "Later", "account_ids": targets},
+    ).json()
+    path = base + "/posts/" + post["id"]
+    now = datetime.now(UTC)
+    when = now + timedelta(days=1)
+
+    def schedule(at):
+        return api.post(
+            path + "/publish", headers=headers, json={"revision": 1, "scheduled_at": at}
+        )
+
+    assert schedule(now.isoformat()).status_code == 422
+    assert schedule("2030-01-01T10:00:00").status_code == 422
+    accepted = schedule(when.isoformat())
+    assert accepted.status_code == 202 and accepted.json()["status"] == "scheduled"
+    assert (
+        schedule(when.isoformat()).json()["publications"]
+        == accepted.json()["publications"]
+    )
+    assert schedule((when + timedelta(days=1)).isoformat()).status_code == 409
+    params = {"start": now.isoformat(), "end": (now + timedelta(days=3)).isoformat()}
+
+    def entries():
+        return api.get(base + "/calendar", headers=headers, params=params).json()
+
+    assert api.get(base + "/calendar", headers=other, params=params).status_code == 404
+    assert len(entries()) == 1 and entries()[0]["generation"] == 0
+    later = when + timedelta(hours=3)
+    assert (
+        api.patch(
+            path + "/schedule",
+            headers=headers,
+            json={"generation": 0, "scheduled_at": later.isoformat()},
+        ).status_code
+        == 200
+    )
+    assert datetime.fromisoformat(entries()[0]["scheduled_at"]) == later
+    assert (
+        api.post(path + "/cancel", headers=headers, json={"generation": 0}).status_code
+        == 409
+    )
+    assert (
+        api.post(path + "/cancel", headers=other, json={"generation": 1}).status_code
+        == 404
+    )
+    assert (
+        api.post(path + "/cancel", headers=headers, json={"generation": 1}).status_code
+        == 200
+    )
+    assert not entries()
+    assert api.get(path, headers=headers).json()["status"] == "cancelled"
+    for item in accepted.json()["publications"]:
+        assert (
+            api.get(base + "/jobs/" + item["job_id"], headers=headers).json()["status"]
+            == "cancelled"
+        )
