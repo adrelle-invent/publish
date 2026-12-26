@@ -1,41 +1,79 @@
 name: publish
 
-networks:
-  app:
-
-x-limits: &limits
-  deploy:
-    resources:
-      limits:
-        cpus: "0.25"
-        memory: 256m
+x-health: &health
+  interval: 5s
+  timeout: 4s
+  retries: 12
+  start_period: 10s
 
 services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: publish
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run make setup}
+    ports: ["127.0.0.1:${PG_PORT:-5432}:5432"]
+    volumes: [postgres_data:/var/lib/postgresql]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "pg_isready", "-U", "publish"]
+
+  redis:
+    image: redis:8.6-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["127.0.0.1:${REDIS_PORT:-6379}:6379"]
+    volumes: [redis_data:/data]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "redis-cli", "ping"]
+
   api:
     build: ../apps/api
-    ports:
-      - "3001:3001"
-    env_file:
-      - ../apps/api/.env
-    volumes:
-      - ../apps/api:/app
-      - /app/.venv
-    networks:
-      - app
-    <<: *limits
+    ports: ["127.0.0.1:${API_PORT:-3001}:3001"]
+    env_file: ../apps/api/.env
+    environment:
+      PG_HOST: postgres
+      FIREBASE_EMULATOR_HOST: ${FIREBASE_EMULATOR_HOST:-}
+      REDIS_HOST: redis
+      PG_PORT: "5432"
+      REDIS_PORT: "6379"
+    volumes: ["../apps/api/src:/app/src:ro"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://localhost:3001/"]
-      interval: 3s
-      timeout: 2s
-      retries: 10
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "http://localhost:3001/health/ready"]
 
   web:
     build: ../apps/web
-    ports:
-      - "5173:5173"
+    ports: ["127.0.0.1:${WEB_PORT:-5173}:5173"]
+    environment:
+      API_TARGET: http://api:3001
     volumes:
-      - ../apps/web:/app
-      - /app/node_modules
-    networks:
-      - app
-    <<: *limits
+      - ../apps/web/src:/app/src:ro
+      - ../apps/web/index.html:/app/index.html:ro
+      - ../apps/web/vite.config.ts:/app/vite.config.ts:ro
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173').then(r=>process.exit(r.ok?0:1))"]
+
+  firebase:
+    profiles: [firebase]
+    build: ./firebase
+    ports:
+      - "127.0.0.1:9099:9099"
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:9199:9199"
+      - "127.0.0.1:4000:4000"
+    volumes: [firebase_data:/data]
+    stop_grace_period: 30s
+    healthcheck:
+      <<: *health
+      start_period: 60s
+      test: ["CMD", "node", "-e", "Promise.all([4000,9099,8080,9199].map(p=>fetch('http://127.0.0.1:'+p)))"]
+
+volumes:
+  postgres_data:
+  redis_data:
+  firebase_data:

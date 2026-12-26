@@ -1,9 +1,9 @@
-FROM node:25-slim
+FROM node:26.15.1
 
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm install
+RUN npm ci
 
 COPY . .
 

@@ -1,15 +1,52 @@
-COMPOSE := docker compose -f infra/docker-compose.yml
+COMPOSE := docker compose --env-file .env --env-file apps/api/.env -f infra/docker-compose.yml
+API := cd apps/api && uv run --locked
+.PHONY: setup up up-full down logs ps build lint format typecheck test integration check
 
-.PHONY: up down logs ps
+setup:
+	@umask 077; test -f .env || cp .env.example .env
+	@set -e; umask 077; touch apps/api/.env; chmod 600 apps/api/.env; for key in APP_KEY POSTGRES_PASSWORD; do \
+		if ! grep -Eq "^$$key=.+" apps/api/.env; then \
+			value=$$(openssl rand -hex 32); printf '\n%s=%s\n' "$$key" "$$value" >> apps/api/.env; \
+		fi; done
+	cd apps/api && uv sync --locked
+	cd apps/web && npm ci
 
 up:
-	$(COMPOSE) up -d
+	$(COMPOSE) up -d --build --wait
+
+up-full:
+	FIREBASE_EMULATOR_HOST=firebase $(COMPOSE) --profile firebase up -d --build --wait
 
 down:
-	$(COMPOSE) down
+	$(COMPOSE) --profile firebase down
 
 logs:
-	$(COMPOSE) logs -f
+	$(COMPOSE) --profile firebase logs -f
 
 ps:
-	$(COMPOSE) ps
+	$(COMPOSE) --profile firebase ps
+
+build:
+	$(COMPOSE) build
+
+lint:
+	$(API) ruff check src ../../tests
+	$(API) ruff format --check src ../../tests
+	cd apps/web && npm run lint
+
+format:
+	$(API) ruff format src ../../tests
+
+typecheck:
+	$(API) pyright
+	cd apps/web && npm run typecheck
+
+test:
+	$(API) pytest -c pyproject.toml ../../tests -m 'not infrastructure' --cov=publish
+	cd apps/web && npm test
+
+integration:
+	$(API) pytest -c pyproject.toml ../../tests -m infrastructure
+
+check: lint typecheck test
+	cd apps/web && npm run build
