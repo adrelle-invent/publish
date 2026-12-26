@@ -60,3 +60,44 @@ def test_errors(status: int, code: int, reason: str) -> None:
         with pytest.raises(ProviderError, match=reason) as error:
             FacebookOAuth(config(), client).exchange("code")
         assert "private" not in str(error.value)
+
+
+def test_discover_pages() -> None:
+    from publish.integrations.facebook.adapter import Facebook
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST":
+            return httpx.Response(200, json={"access_token": "user"})
+        assert request.url.host == "graph.facebook.com"
+        assert "access_token=" not in str(request.url)
+        if request.url.path.endswith("/me"):
+            assert request.headers["Authorization"] == "Bearer page"
+            return httpx.Response(200, json={"id": "1"})
+        assert request.headers["Authorization"] == "Bearer user"
+        if request.url.params.get("after") == "cursor":
+            return httpx.Response(200, json={"data": []})
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {
+                        "id": "1",
+                        "name": "First",
+                        "tasks": ["CREATE_CONTENT"],
+                        "access_token": "page",
+                    }
+                ],
+                "paging": {
+                    "next": "https://example.org",
+                    "cursors": {"after": "cursor"},
+                },
+            },
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(handle)) as client:
+        adapter = Facebook(config(), client)
+        pages = adapter.discover("code")
+        assert len(pages) == 1 and pages[0].eligible
+        adapter.validate("1", "page")
+        with pytest.raises(ProviderError, match="revoked"):
+            adapter.validate("2", "page")
