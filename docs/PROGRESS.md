@@ -27,3 +27,16 @@ Local verification on 2026-12-26
 - Ruff, Pyright, Oxlint, TypeScript, actionlint and the production web build passed. CI now starts the Firebase profile and exercises the emulator tests.
 
 Verification used demo-publish locally. Live credentials, real reset email delivery and hosted Actions remain unverified. Only personal owner workspaces are supported. The next milestone is Facebook account connection after capability review and approval.
+
+## Milestone 2 — Facebook Page connections
+
+Implemented the Facebook adapter, simulated provider, OAuth state, encrypted Page credentials, connection management and Accounts UI. See [Facebook setup](FACEBOOK.md).
+
+Local verification on 2026-12-26
+
+- 33 Python tests passed with 92% combined statement coverage. Seven frontend tests passed. Ruff, Pyright, Oxlint, TypeScript and the production build passed.
+- Firestore emulator tests covered state expiry, browser binding, callback replay, selection cancellation, cross-user access, duplicate confirmation, credential removal and disconnect during validation.
+- All five Compose services were healthy. Chromium exercised the simulated provider from registration through Page selection, validation, reconnection, disconnection and cancellation. Checked the narrow screen layout.
+- Live Meta OAuth, permission approval and real Page access remain unverified. No external posts were made. Hosted CI has not been run.
+
+Milestone 3 requires approval and separate verification of publishing permissions before live posting.

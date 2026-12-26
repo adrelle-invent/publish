@@ -14,3 +14,10 @@
 - Run synchronous Firebase SDK operations in FastAPI synchronous dependencies and handlers, keeping blocking calls off the event loop.
 - Create a single personal workspace per user. Store an explicit owner membership to support future collaboration. Defer invitations, additional roles and switching.
 - Keep the emulator profile optional. Local authentication requires make up-full. Reject emulator configuration in staging and production. Revocation checks and email verification policy remain production hardening work.
+
+## Milestone 2
+
+- Use a stable account ID per workspace, mode and provider Page. Reconnecting replaces the grant without creating duplicate accounts.
+- Keep OAuth state and pending grants in Firestore so callback processing survives an API restart. Require browser binding, user identity and workspace ownership before persistence.
+- Use Fernet with a dedicated key ring. Bind each encrypted payload to its storage context. Keep provider secrets out of frontend responses.
+- Limit discovery to Pages with explicit content tasks for selection. Defer publishing scopes and posting to Milestone 3.

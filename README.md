@@ -1,6 +1,6 @@
 # AD. Publish
 
-Milestone 1 supports email/password authentication and one personal workspace per account. Social publishing is planned.
+AD. Publish supports email/password authentication, personal workspaces and Facebook Page connections. Publishing is planned.
 
 ## Start locally
 
@@ -22,6 +22,12 @@ Setup installs locked dependencies, creates the root .env for Compose host ports
 
 Use `make logs` to follow logs and `make down` to remove containers while retaining named volumes. Run `make up-full` after backend changes or dependency changes. Vite reloads frontend source automatically. `make build` builds the default images.
 
+## Connect demo Pages
+
+Run `make setup` again when upgrading from Milestone 1. It generates a separate credential encryption key and selects mock Facebook mode when those settings are absent. Run `make up-full`, sign in and open [Accounts](http://127.0.0.1:5173/accounts). Choose **Connect Facebook**, select one or both editable Pages and confirm. Use **Check access**, **Reconnect** or **Disconnect** on a saved Page. The demo makes no requests to Meta.
+
+Read [Facebook setup and verification](docs/FACEBOOK.md) before enabling live mode.
+
 ## Run application processes on the host
 
 After setup, stop any competing app containers and start only the data services.
@@ -42,7 +48,7 @@ Use `make up-full` for the optional demo-publish project. Initial startup downlo
 ## Verification
 
 - `make check` runs lint, type checks, isolated tests and the web production build.
-- `make auth-test` runs account provisioning, password recovery and cross-user authorization tests against the emulators. It creates disposable accounts.
+- `make auth-test` runs account provisioning, password recovery, OAuth lifecycle and cross-user authorization tests against the emulators. It creates disposable accounts.
 - `make integration` exercises real PostgreSQL and Redis from the host after startup.
 - `make test`, `make lint`, `make typecheck` and `make format` run narrower checks. Formatting uses Ruff on Python.
 - CI runs these checks on pull requests and pushes to main, then exercises the container stack and Vite proxy.

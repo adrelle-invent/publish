@@ -27,3 +27,17 @@ FastAPI verifies identity through Firebase Admin, checks expiry and derives the 
 | PATCH | /workspaces/{id} | Rename with a trimmed name of 1–80 characters |
 
 One Firestore transaction creates users/{uid}, workspaces/{id} and workspaces/{id}/members/{uid}. Concurrent requests read the same profile and converge on the stored default_workspace_id. Renames check the owner membership and owner_id in the same transaction as the write. Missing and inaccessible workspaces both return 404. Membership roles beyond owner and team operations are deferred.
+
+## Account connections
+
+The accounts routes require workspace ownership. The public callback consumes a matching browser-bound state in a Firestore transaction before provider calls. Only the initiating user can read or confirm the pending selection. The API separates safe account responses from encrypted grants.
+
+| Location | Purpose |
+| --- | --- |
+| social_oauth/{state} | Short-lived authorization state or encrypted selection |
+| workspaces/{id}/social_accounts/{account} | Page metadata, mode, status and check time |
+| workspaces/{id}/social_credentials/{account} | Encrypted Page token bound to its document path |
+
+Under /api/v1/workspaces/{id}/accounts, GET lists active connections, POST facebook/connect begins authorization, GET or DELETE facebook/pending reads or cancels selection, and POST facebook/confirm stores selected accounts. POST {account}/validate checks access. DELETE {account} disconnects. GET /api/v1/oauth/facebook/callback handles the provider redirect.
+
+Provider network calls occur outside transactions. A validation write checks that the credential version is unchanged. Rate limits and outages preserve the previous status. The Facebook adapter and mock share the connection contract. Publishing remains separate.
