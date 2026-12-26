@@ -1,0 +1,37 @@
+name: Foundation
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: foundation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.15.1
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      - run: make setup
+      - run: make check
+      - run: docker compose --env-file .env --env-file apps/api/.env -f infra/docker-compose.yml --profile firebase config --quiet
+      - run: make up
+      - run: make integration
+      - name: Verify the browser-facing proxy
+        run: curl --fail --retry 3 http://127.0.0.1:5173/api/health/ready
+      - if: always()
+        run: make down
