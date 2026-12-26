@@ -273,6 +273,85 @@ export function History(props: Context) {
   )
 }
 
+interface Job {
+  status: string
+  started_at: string | null
+  completed_at: string | null
+  attempt_count: number
+}
+
+interface JobEvent {
+  id: number
+  event: string
+  created_at: string
+}
+
+function Execution({
+  user,
+  workspaceId,
+  jobId,
+  refresh,
+}: Context & { jobId: string; refresh: number }) {
+  const [details, setDetails] = useState<{ job: Job; events: JobEvent[] }>()
+  const [unavailable, setUnavailable] = useState(false)
+  useEffect(() => {
+    const ctrl = new AbortController()
+    const path = 'workspaces/' + workspaceId + '/jobs/' + jobId
+    void Promise.all([
+      api<Job>(user, path, ctrl.signal),
+      api<JobEvent[]>(user, path + '/history', ctrl.signal),
+    ])
+      .then(([job, events]) => {
+        if (ctrl.signal.aborted) return
+        setDetails({ job, events })
+        setUnavailable(false)
+      })
+      .catch(() => {
+        if (!ctrl.signal.aborted) setUnavailable(true)
+      })
+    return () => ctrl.abort()
+  }, [user, workspaceId, jobId, refresh])
+  if (unavailable)
+    return (
+      <p className="mt-3 text-sm">
+        Execution history unavailable. Refresh to check again.
+      </p>
+    )
+  if (!details) return null
+  const { job, events } = details
+  const seconds =
+    job.started_at && job.completed_at
+      ? (Date.parse(job.completed_at) - Date.parse(job.started_at)) / 1000
+      : null
+  return (
+    <details className="mt-4 border-t border-border pt-3 text-sm">
+      <summary className="cursor-pointer">
+        Job {job.status} · {job.attempt_count}{' '}
+        {job.attempt_count === 1 ? 'attempt' : 'attempts'}
+        {seconds !== null && ' · ' + seconds.toFixed(2) + ' s'}
+      </summary>
+      <ol className="my-3 grid gap-1">
+        {events.map((event) => (
+          <li key={event.id} className="flex flex-wrap justify-between gap-2">
+            <span className="capitalize">
+              {event.event.replace('job.', '')}
+            </span>
+            <time
+              className="text-neutral-foreground"
+              dateTime={event.created_at}
+            >
+              {new Date(event.created_at).toLocaleString()}
+            </time>
+          </li>
+        ))}
+      </ol>
+      <small className="break-all text-neutral-foreground">
+        Job ID · {jobId}
+      </small>
+    </details>
+  )
+}
+
 export function Results(props: Context) {
   const { postId } = useParams()
   const { state } = useLocation()
@@ -280,23 +359,38 @@ export function Results(props: Context) {
   const [results, setResults] = useState<Publication[]>()
   const [error, setError] = useState(false)
   const [refresh, setRefresh] = useState(0)
+  const [paused, setPaused] = useState(false)
+  const [version, setVersion] = useState(0)
   useEffect(() => {
     const ctrl = new AbortController()
-    void api<Publication[]>(
-      user,
-      'workspaces/' + workspaceId + '/posts/' + postId + '/publications',
-      ctrl.signal,
-    )
-      .then((data) => {
-        if (!ctrl.signal.aborted) {
-          setResults(data)
-          setError(false)
-        }
-      })
-      .catch(() => {
+    let timer: ReturnType<typeof setTimeout>
+    let polls = 0
+    async function load() {
+      try {
+        const data = await api<Publication[]>(
+          user,
+          'workspaces/' + workspaceId + '/posts/' + postId + '/publications',
+          ctrl.signal,
+        )
+        if (ctrl.signal.aborted) return
+        setResults(data)
+        setError(false)
+        setVersion((v) => v + 1)
+        const active = data.some(
+          (item) =>
+            item.job_id && ['pending', 'publishing'].includes(item.status),
+        )
+        setPaused(active && polls >= 30)
+        if (active && polls++ < 30) timer = setTimeout(load, 2000)
+      } catch {
         if (!ctrl.signal.aborted) setError(true)
-      })
-    return () => ctrl.abort()
+      }
+    }
+    void load()
+    return () => {
+      ctrl.abort()
+      clearTimeout(timer)
+    }
   }, [user, workspaceId, postId, refresh])
   const draft = results?.[0]?.content_snapshot
   return (
@@ -337,8 +431,17 @@ export function Results(props: Context) {
       {results?.map((item) => (
         <article className="card p-5" key={item.id}>
           <Outcome item={item} />
+          {item.job_id && (
+            <Execution {...props} jobId={item.job_id} refresh={version} />
+          )}
         </article>
       ))}
+      {paused && (
+        <p role="status">
+          Still waiting for confirmation. Refresh to check progress before
+          posting again.
+        </p>
+      )}
       <button
         className="button button-outline justify-self-start"
         onClick={() => setRefresh((n) => n + 1)}

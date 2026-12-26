@@ -18,6 +18,7 @@ export interface Post extends Draft {
   publication_ids: string[]
 }
 export interface Publication {
+  job_id?: string | null
   id: string
   post_id: string
   account_name: string
