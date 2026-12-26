@@ -10,6 +10,8 @@ from psycopg import Connection
 from psycopg.types.json import Jsonb
 from pydantic import AwareDatetime, BaseModel, Field
 
+from .recovery import heartbeat, settle
+
 log = logging.getLogger(__name__)
 DB = Connection[dict]
 
@@ -24,11 +26,14 @@ class Submission(BaseModel):
 
 class Result(BaseModel):
     status: Literal["completed", "failed", "unknown"]
+    retryable: bool = False
+    retry_after: int = 0
     data: dict = Field(default_factory=dict)
 
 
 class Job(Submission):
     generation: int
+    retry_at: datetime | None = None
     status: Literal[
         "pending", "queued", "cancelled", "running", "completed", "failed", "unknown"
     ]
@@ -121,7 +126,7 @@ class Atlas:
         """Serialize all target changes with worker claims, in stable lock order."""
         with self.connect() as db:
             rows = db.execute(
-                """SELECT id,status,generation,scheduled_at FROM atlas.jobs
+                """SELECT id,status,generation,scheduled_at,attempt_count FROM atlas.jobs
                 WHERE id=ANY(%s) ORDER BY id FOR UPDATE""",
                 (keys,),
             ).fetchall()
@@ -131,6 +136,7 @@ class Atlas:
                 or any(
                     not row["scheduled_at"]
                     or row["generation"] != generation
+                    or row["attempt_count"] > 0
                     or row["status"] not in ("pending", "queued")
                     for row in rows
                 )
@@ -209,8 +215,8 @@ class Atlas:
         with self.connect() as db:
             row = db.execute(
                 """UPDATE atlas.jobs SET status='running',attempt_count=attempt_count+1,
-                started_at=clock_timestamp(),updated_at=clock_timestamp()
-                WHERE id=%s AND status IN ('pending','queued') AND (scheduled_at IS NULL OR scheduled_at<=now()) RETURNING *""",
+                lease_until=clock_timestamp()+interval '20 seconds', deadline=clock_timestamp()+interval '90 seconds',effect_started=false,retry_at=NULL,started_at=clock_timestamp(),updated_at=clock_timestamp()
+                WHERE id=%s AND status IN ('pending','queued') AND (retry_at IS NULL OR retry_at<=now()) AND (scheduled_at IS NULL OR scheduled_at<=now()) RETURNING *""",
                 (key,),
             ).fetchone()
             if not row:
@@ -227,26 +233,19 @@ class Atlas:
         try:
             schema, handler = self.tasks[job.task]
             schema.model_validate(job.payload)
-            result = handler(job)
+            with heartbeat(self.connect, key, number):
+                result = handler(job)
         except Exception:  # noqa: BLE001 - isolate adapter failures without exposing secrets
             log.error("Task outcome unconfirmed for %s", key)
             result = Result(status="unknown")
         with self.connect() as db:
-            args = (result.status, Jsonb(result.model_dump(mode="json")), key, number)
-            row = db.execute(
-                """UPDATE atlas.jobs SET status=%s,result=%s,updated_at=clock_timestamp(),
-                completed_at=clock_timestamp() WHERE id=%s AND attempt_count=%s AND status='running'
-                RETURNING *""",
-                args,
-            ).fetchone()
-            if (
-                not row
-                or not db.execute(
-                    """UPDATE atlas.attempts SET status=%s,result=%s,completed_at=clock_timestamp()
-                WHERE job_id=%s AND number=%s AND status='running'""",
-                    args,
-                ).rowcount
-            ):
-                raise RuntimeError("Inactive attempt")
-            event(db, key, result.status, number)
-            return Job.model_validate(row)
+            row = settle(
+                db,
+                key,
+                number,
+                result.status,
+                result.data,
+                result.retryable,
+                result.retry_after,
+            )
+            return Job.model_validate(row) if row else None

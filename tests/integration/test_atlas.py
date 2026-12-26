@@ -166,3 +166,38 @@ def test_claim_blocks_changes_to_all_targets():
         result = execution.result()
         assert result and result.status == "completed"
     atlas.change_schedule(keys[1:], 0, None)
+
+
+@pytest.mark.parametrize("effect", [False, True])
+def test_expired_lease_fences_late_worker(effect):
+    from publish.atlas.recovery import begin_effect, recover, review
+
+    connect = partial(connect_atlas, Settings.model_validate({}))
+    atlas = Atlas(connect, lambda _: None)
+
+    def expire(job):
+        if effect:
+            assert begin_effect(connect, job.id, 1, {"test:" + str(job.id): 1})
+        with connect() as db:
+            db.execute("UPDATE atlas.jobs SET lease_until=now() WHERE id=%s", (job.id,))
+        recover(connect)
+        return Result(status="completed")
+
+    atlas.register("test", Payload, expire)
+    job = atlas.submit(
+        Submission(task="test", payload={"number": 1}, idempotency_key=str(uuid4()))
+    )
+    assert atlas.execute(job.id, "late") is None
+    current = atlas.get_job(job.id)
+    assert current and current.status == ("unknown" if effect else "pending")
+    assert not review(connect, job.id, 1, "owner")
+    assert atlas.execute(job.id, "duplicate") is None
+    if not effect:
+        with connect() as db:
+            db.execute("UPDATE atlas.jobs SET retry_at=now() WHERE id=%s", (job.id,))
+        atlas.tasks["test"] = (Payload, lambda _: Result(status="failed"))
+        failed = atlas.execute(job.id, "next")
+        assert failed and failed.status == "failed"
+        assert review(connect, job.id, 2, "owner")
+        assert not review(connect, job.id, 2, "owner")
+        assert atlas.execute(job.id, "replay")

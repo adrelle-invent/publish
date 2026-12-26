@@ -9,6 +9,7 @@ from psycopg import Error
 
 from publish.atlas import Atlas
 from publish.atlas.broker import celery_app, send
+from publish.atlas.recovery import recover
 from publish.config import Settings
 from publish.core.database import connect_atlas
 
@@ -22,6 +23,7 @@ def main() -> None:
         atlas = Atlas(partial(connect_atlas, settings), partial(send, broker))
         while not stop.is_set():
             try:
+                recover(atlas.connect)
                 if atlas.dispatch_due():
                     continue
             except Error:

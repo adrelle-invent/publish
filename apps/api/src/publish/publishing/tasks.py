@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from publish.accounts.flow import Connections
 from publish.atlas import Atlas, Job, Result, Submission
 from publish.atlas.broker import celery_app, send
+from publish.atlas.recovery import Connect, begin_effect
 from publish.config import Settings
 from publish.core.database import connect_atlas
 from publish.posts.repository import workspace
@@ -44,22 +45,40 @@ def target(job: Job):
     return root, item
 
 
-def run(config: Connections | None, job: Job) -> Result:
+def run(connect: Connect, config: Connections | None, job: Job) -> Result:
     root, item = target(job)
-    if item.status != "pending":
+    if item.status != "pending" and not (
+        job.attempt_count > 1 and item.status in ("failed", "publishing")
+    ):
         return Result(status="unknown")
     if not config or config.mode != item.mode or not config.provider.publishing_enabled:
         return Result(
             status="failed",
             data={"error_code": "disabled", "error_message": "Publishing disabled."},
         )
-    publish_target(root, config, item)
+    item.error_code = item.error_message = None
+
+    def permit(page: str):
+        return begin_effect(
+            connect,
+            job.id,
+            job.attempt_count,
+            {
+                "facebook:" + config.mode: 300,
+                "facebook:" + config.mode + ":" + page: 60,
+            },
+        )
+
+    wait = publish_target(root, config, item, permit)
     return Result(
         status="completed"
         if item.status == "published"
         else "failed"
         if item.status == "failed"
         else "unknown",
+        retryable=item.error_code
+        in ("rate_limited", "image_unavailable", "execution_error"),
+        retry_after=wait,
         data=item.model_dump(
             mode="json",
             include={"external_post_id", "published_at", "error_code", "error_message"},
@@ -82,7 +101,15 @@ def apply_result(item: Publication, job: Job) -> Publication:
 
 def project(job: Job) -> None:
     root, item = target(job)
-    if job.result and item.status in ("pending", "publishing"):
+    if (
+        job.result
+        and item.status != "published"
+        and (
+            item.status in ("pending", "publishing")
+            or job.attempt_count > 1
+            or job.status == "completed"
+        )
+    ):
         finish(root, apply_result(item, job))
 
 
@@ -91,5 +118,5 @@ def build_atlas(
 ) -> Atlas:
     app = broker or celery_app(f"redis://{settings.REDIS_HOST}:{settings.REDIS_PORT}/0")
     atlas = Atlas(partial(connect_atlas, settings), partial(send, app))
-    atlas.register("facebook.publish", Target, partial(run, config))
+    atlas.register("facebook.publish", Target, partial(run, atlas.connect, config))
     return atlas

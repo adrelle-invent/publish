@@ -34,7 +34,10 @@ def send(
         if response.status_code >= 500 or response.status_code == 408:
             raise UnknownOutcome
         if response.status_code == 429:
-            raise ProviderError("rate_limited")
+            hint = response.headers.get("retry-after", "")
+            raise ProviderError(
+                "rate_limited", int(hint) if hint.isdecimal() and len(hint) < 9 else 60
+            )
         body = response.json()
     except (httpx.HTTPError, ValueError):
         raise UnknownOutcome from None

@@ -15,7 +15,8 @@ Failure = Literal[
 
 
 class ProviderError(Exception):
-    def __init__(self, reason: Failure):
+    def __init__(self, reason: Failure, retry_after: int = 0):
+        self.retry_after = retry_after
         self.reason = reason
         super().__init__(reason)
 

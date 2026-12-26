@@ -12,7 +12,7 @@ settings = Settings.model_validate({})
 app = celery_app(f"redis://{settings.REDIS_HOST}:{settings.REDIS_PORT}/0")
 
 
-@app.task(name="atlas.execute")
+@app.task(name="atlas.execute", time_limit=95)
 def execute(job_id: str) -> None:
     with ExitStack() as stack:
         atlas = build_atlas(settings, resources(settings, stack), app)
