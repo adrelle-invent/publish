@@ -14,6 +14,7 @@ curl -fsS http://127.0.0.1:5173/api/health/ready
 ```
 
 Open [the web app](http://127.0.0.1:5173) or [API docs](http://127.0.0.1:3001/docs).
+For Google sign-in using a real Firebase project, see [Firebase sign-in and live Docker setup](apps/web/README.md#firebase-sign-in). The default full stack uses a simulated Google account chooser.
 Choose **Create an account** with a test email and a password of at least six characters. Open **Settings** to rename the workspace. Refresh to verify persistence. Use **Account** to sign out. Password reset links appear in the local Firebase emulator logs instead of being emailed. Use only test credentials.
 
 The [status screen](http://127.0.0.1:5173/status) remains public. For infrastructure-only work, `make up` leaves Firebase disabled. Use `make up-full` to enable authentication and rebuild both apps.

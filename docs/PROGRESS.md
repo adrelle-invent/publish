@@ -53,3 +53,7 @@ Local verification
 - No live Facebook requests or public posts were made. Meta permissions and real provider behavior remain unverified. Hosted CI was not run.
 
 The next milestone is Atlas core, pending approval. Process interruption during a provider request still requires manual review. No automated retry runs.
+
+## Google sign-in
+
+Added Google sign-in and registration through Firebase, reuse of the existing workspace session and direct support for the web environment template. All 12 frontend tests, lint, type checks and production build passed. Chromium completed emulator Google login, profile bootstrap, reload, sign-out and registration with the same workspace. Email login and password recovery also passed. The live Compose override passed configuration validation using a placeholder credential path. No live Google account or Firebase Admin credential was used.

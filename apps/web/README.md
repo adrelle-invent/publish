@@ -1,5 +1,26 @@
 # AD. Publish web
 
-Follow the [root setup](../../README.md). Run `npm run dev` here for Vite. The development proxy forwards /api/health/ requests to API_TARGET, defaulting to http://127.0.0.1:3001.
+Follow the [root setup](../../README.md). Run `npm run dev` here for Vite. The development proxy forwards /api/health/ and /api/v1/ requests to API_TARGET, defaulting to http://127.0.0.1:3001.
 
-Vite also proxies /api/v1/ without rewriting the path. In development the browser uses the loopback Auth emulator at port 9099 when VITE_FIREBASE_PROJECT_ID is absent. A production build requires VITE_FIREBASE_PROJECT_ID and VITE_FIREBASE_API_KEY at build time. Never supply Admin credentials to the web app. Browser routes require an SPA fallback on the production host.
+## Firebase sign-in
+
+The login and registration screens share **Continue with Google**. Firebase handles the popup. Both authentication methods use the same Firebase ID token and workspace bootstrap flow. Password recovery applies to email/password accounts.
+
+- `make up-full` explicitly uses the local Firebase emulators, even with live web settings present. Use the simulated Google account chooser for local testing.
+- For host Vite, copy the public Firebase web settings into `apps/web/.env` using the names in [.env.example](.env.example). VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_API_KEY and VITE_FIREBASE_AUTH_DOMAIN remain supported. Keep all values associated with the same project. Restart Vite or recreate the web container after changes. Set VITE_FIREBASE_EMULATOR=true for local host Vite with emulators.
+- The build includes Firebase web configuration. Never place service account credentials, OAuth client secrets or private keys in web environment files. Browser routes require an SPA fallback on the production host.
+
+## Live Firebase with local Docker
+
+Enable [Google as a Firebase sign-in provider](https://firebase.google.com/docs/auth/web/google-signin) and check that the hostname you use is authorized in Firebase Authentication. Firestore must be provisioned in the same project. Keep the API's [Application Default Credentials](https://firebase.google.com/docs/admin/setup) outside the repository. The credential file must be readable by the API container user (UID 10001). This configuration connects to real Firebase data and disables mock Facebook accounts.
+
+From the repository root, with GOOGLE_APPLICATION_CREDENTIALS set to the absolute path of your existing credentials file, run
+
+```sh
+docker compose --env-file .env --env-file apps/api/.env --env-file apps/web/.env \
+  -f infra/docker-compose.yml -f infra/firebase-live.yml up -d --build --wait
+```
+
+The override uses PROJECT_ID from the web configuration and mounts the credential file read-only in the API. It leaves Facebook disabled unless LIVE_FACEBOOK_MODE=live is explicitly set with the required provider configuration. For a host API, use the matching FIREBASE_PROJECT_ID, leave FIREBASE_EMULATOR_HOST empty, set FACEBOOK_MODE=disabled and provide Application Default Credentials directly.
+
+If the Google popup succeeds but the workspace cannot open, verify that the API uses the same project and has access to Firestore. Switching from demo to live authentication requires a fresh sign-in.

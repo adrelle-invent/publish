@@ -1,0 +1,20 @@
+# Use with docker-compose.yml and the web env file. Keep Admin credentials
+# outside the repository and mount them only into the API container.
+services:
+  api:
+    environment:
+      FIREBASE_PROJECT_ID: ${PROJECT_ID:?Set PROJECT_ID in apps/web/.env}
+      FIREBASE_STORAGE_BUCKET: ${STORAGE_BUCKET:-}
+      FIREBASE_EMULATOR_HOST: ""
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/firebase-admin.json
+      FACEBOOK_MODE: ${LIVE_FACEBOOK_MODE:-disabled}
+    volumes:
+      - type: bind
+        source: ${GOOGLE_APPLICATION_CREDENTIALS:?Set an absolute path to the Admin credentials file}
+        target: /run/secrets/firebase-admin.json
+        read_only: true
+        bind:
+          create_host_path: false
+  web:
+    environment:
+      VITE_FIREBASE_EMULATOR: "false"

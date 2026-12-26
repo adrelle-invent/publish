@@ -28,3 +28,7 @@
 - Keep immutable submitted posts, private image references and one content snapshot per destination. A new draft is a separate operation.
 - Publish sequentially to at most five Pages. Record explicit provider rejections separately from uncertain outcomes. Do not retry a provider write after an uncertain result.
 - Require both an explicit deployment setting and granted permissions for live publishing. Default local tests to the simulated provider.
+
+## Google authentication
+
+Use Firebase GoogleAuthProvider and a popup on both authentication forms. Workspace identity remains the verified Firebase UID. No Google access tokens are stored by the application. Keep public web configuration separate from server credentials. The full local Compose profile forces emulator mode and the optional live override mounts Admin credentials only into the API.
