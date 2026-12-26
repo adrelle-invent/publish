@@ -1,5 +1,11 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
+import {
+  createBrowserRouter,
+  RouterProvider,
+  Navigate,
+  Route,
+  Routes,
+} from 'react-router'
 import { onAuthStateChanged, type User } from 'firebase/auth'
 import { auth } from './lib/firebase'
 import Status from './Status'
@@ -44,13 +50,11 @@ function Session() {
   )
 }
 
+const router = createBrowserRouter([
+  { path: '/status', element: <Status /> },
+  { path: '*', element: <Session /> },
+])
+
 export default function App() {
-  return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/status" element={<Status />} />
-        <Route path="*" element={<Session />} />
-      </Routes>
-    </BrowserRouter>
-  )
+  return <RouterProvider router={router} />
 }

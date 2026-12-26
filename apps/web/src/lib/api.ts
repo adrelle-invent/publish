@@ -26,15 +26,19 @@ export async function api<T>(
   data?: unknown,
 ): Promise<T> {
   const token = await user.getIdToken()
+  const multipart = data instanceof FormData
   const response = await fetch('/api/v1/' + path, {
     method,
     cache: 'no-store',
-    signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+    signal: AbortSignal.any([
+      signal,
+      AbortSignal.timeout(path.endsWith('/publish') ? 90000 : 20000),
+    ]),
     headers: {
       Authorization: 'Bearer ' + token,
-      ...(data ? { 'Content-Type': 'application/json' } : {}),
+      ...(data && !multipart ? { 'Content-Type': 'application/json' } : {}),
     },
-    body: data ? JSON.stringify(data) : undefined,
+    body: multipart ? data : data ? JSON.stringify(data) : undefined,
   })
   if (!response.ok)
     throw new ApiError(
@@ -43,5 +47,8 @@ export async function api<T>(
         ? 'Sign out and sign in again.'
         : 'Cannot reach your workspace. Try again.',
     )
+  if (response.status === 204) return undefined as T
+  if (response.headers.get('content-type')?.startsWith('image/'))
+    return (await response.blob()) as T
   return response.json()
 }
