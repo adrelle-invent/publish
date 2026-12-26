@@ -9,6 +9,7 @@ Outcome = Literal["pending", "publishing", "published", "failed", "unknown"]
 
 
 class Publication(BaseModel):
+    job_id: str | None = None
     id: str
     post_id: str
     post_revision: int

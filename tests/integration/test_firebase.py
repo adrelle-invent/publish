@@ -426,17 +426,42 @@ def test_immediate_publication(api: TestClient, ambiguous: bool) -> None:
         api.post(url + "/publish", headers=register(), json={"revision": 1}).status_code
         == 404
     )
-    with patch.object(
-        MockFacebook,
-        "publish",
-        side_effect=[
-            "demo_123",
-            UnknownOutcome() if ambiguous else ProviderError("expired"),
-        ],
-    ) as provider:
+    from typing import Any
+    from uuid import UUID
+
+    from publish.publishing.tasks import project
+
+    app: Any = api.app
+    atlas = app.state.atlas
+    with (
+        patch.object(atlas, "dispatch"),
+        patch.object(
+            MockFacebook,
+            "publish",
+            side_effect=[
+                "demo_123",
+                UnknownOutcome() if ambiguous else ProviderError("expired"),
+            ],
+        ) as provider,
+    ):
         with ThreadPoolExecutor(max_workers=3) as pool:
-            assert list(pool.map(submit, range(3))) == [200, 200, 200]
-        assert submit(4) == 200
+            assert list(pool.map(submit, range(3))) == [202, 202, 202]
+        assert provider.call_count == 0
+        items = api.get(url + "/publications", headers=headers).json()
+        for item in items:
+            key = UUID(item["job_id"])
+            job = atlas.execute(key, "test")
+            assert job
+            project(job)
+            path = base + "/jobs/" + str(key)
+            assert api.get(path, headers=headers).json()["status"] == job.status
+            assert api.get(path, headers=register()).status_code == 404
+            assert len(api.get(path + "/attempts", headers=headers).json()) == 1
+            assert (
+                api.get(path + "/history", headers=headers).json()[-1]["event"]
+                == "job." + job.status
+            )
+        assert submit(4) == 202
         assert provider.call_count == 2
     assert api.get(url, headers=headers).json()["status"] == (
         "unknown" if ambiguous else "partially_published"

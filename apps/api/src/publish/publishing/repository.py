@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from uuid import uuid4
 
 from fastapi import HTTPException
 from firebase_admin import firestore
@@ -56,6 +57,7 @@ def reserve(
         jobs.append(
             Publication(
                 id=key,
+                job_id=str(uuid4()),
                 post_id=post_id,
                 post_revision=revision,
                 account_id=target,
