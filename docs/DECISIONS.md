@@ -3,10 +3,10 @@
 - Keep one Python package and the existing Compose filename. Add execution processes only when a workload needs them.
 - Keep npm and uv lockfiles. Use npm ci in Docker and local setup. Mount source separately so host dependencies cannot replace container dependencies.
 - Use Fetch with cancellation and a Vite proxy. This keeps the browser on one origin and avoids a new HTTP client.
-- Use loopback-only published development ports. PostgreSQL and Redis use named volumes. Redis AOF helps restart recovery. Future execution authority remains in PostgreSQL.
+- Use loopback-only published development ports. PostgreSQL and Redis use named volumes. Redis AOF helps restart recovery. Execution authority remains in PostgreSQL.
 - Keep Firebase behind a profile so basic work is independent of Java and emulator downloads.
 - Remove the global 256 MiB development cap. Establish workload-specific limits from measurement before deployment.
-- Defer schema tooling until the first Atlas schema. No execution or business tables exist in the application yet.
+- Manage the Atlas schema with Alembic.
 
 ## Milestone 1
 
@@ -26,9 +26,15 @@
 
 - Use the post revision and target ID to identify a publication. Compare the draft's Firestore update time in an atomic write batch. This prevents duplicate dispatch and stale edits without competing read locks.
 - Keep immutable submitted posts, private image references and one content snapshot per destination. A new draft is a separate operation.
-- Publish sequentially to at most five Pages. Record explicit provider rejections separately from uncertain outcomes. Do not retry a provider write after an uncertain result.
+- Limit each post to five Pages. Record explicit provider rejections separately from uncertain outcomes. Do not retry a provider write after an uncertain result.
 - Require both an explicit deployment setting and granted permissions for live publishing. Default local tests to the simulated provider.
 
 ## Google authentication
 
-Use Firebase GoogleAuthProvider and a popup on both authentication forms. Workspace identity remains the verified Firebase UID. No Google access tokens are stored by the application. Keep public web configuration separate from server credentials. The full local Compose profile forces emulator mode and the optional live override mounts Admin credentials only into the API.
+Use Firebase GoogleAuthProvider and a popup on both authentication forms. Workspace identity remains the verified Firebase UID. No Google access tokens are stored by the application. Keep public web configuration separate from server credentials. The full local Compose profile forces emulator mode and the optional live override mounts Admin credentials into the API and worker.
+
+## Milestone 4
+
+- Use Psycopg 3 throughout. SQLAlchemy uses its async interface for health probes. Synchronous FastAPI handlers and prefork workers open short-lived Psycopg connections per Atlas transaction. This avoids sharing connections across forks and keeps resource management simple at the initial workload.
+- Run Alembic as a one-shot service before the API and worker. Keep the Atlas registry, persistence and Celery adapter independent of business modules.
+- Keep provider credentials and content in Firebase. Assign UUIDs during reservation so an interrupted request can reuse the same jobs. Suppress duplicate execution at claim time and disable automatic provider retries. Defer the dispatch outbox, leases and durable projection delivery to milestones 5–7.

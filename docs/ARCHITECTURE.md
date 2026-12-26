@@ -6,9 +6,9 @@ FastAPI creates a SQLAlchemy async engine and Redis client during lifespan and r
 
 Application logs use JSON by default and console output in debug mode. Request logs use route templates and generated X-Request-ID values. They omit query strings, bodies, credentials and raw exceptions. Compose disables Uvicorn access logs.
 
-## Planned boundaries
+## Execution boundaries
 
-Publish will own authentication, business rules, provider adapters and reconciliation. Firestore will own business records and Storage will hold media. Atlas will own jobs, attempts, retries and durable events in PostgreSQL. Redis will deliver Celery messages. Workers and API will share an image. Atlas must remain independent of FastAPI, Firebase and Publish modules.
+Publish owns authentication, business rules, provider adapters and reconciliation. Firestore owns business records and Storage holds media. Atlas owns jobs, attempts and execution history in PostgreSQL. Redis delivers Celery messages. Workers and API share an image. Atlas must remain independent of FastAPI, Firebase and Publish modules.
 
 Use idempotent submission and reconciliation across data stores. A provider timeout after a write can represent success. Reconcile before retrying ambiguous side effects. No exactly-once external guarantee is assumed.
 
@@ -46,6 +46,12 @@ Provider network calls occur outside transactions. A validation write checks tha
 
 The authenticated composer saves workspace-scoped drafts under workspaces/{id}/posts. A draft revision changes on every edit. Draft writes adjust media references transactionally. Media bytes stay in private Firebase Storage and Firestore holds metadata. The API checks owner access before draft, preview and history operations.
 
-The immediate publishing service reads the draft and selected accounts. A conditional Firestore batch changes the draft to publishing and creates immutable content snapshots under workspaces/{id}/publications. Only the caller whose batch succeeds receives new work. Concurrent submissions of the same revision return existing records. Provider calls run outside the batch. Each result and the aggregate post status are persisted together. Unknown outcomes require inspection.
+The immediate publishing service reads the draft and selected accounts. A conditional Firestore batch changes the draft to publishing and creates immutable content snapshots under workspaces/{id}/publications. The batch assigns a job UUID per Page. Concurrent submissions reuse these identifiers and the workspace-scoped idempotency keys. Provider calls run outside the batch. Each result and the aggregate post status are persisted together. Unknown outcomes require inspection.
 
-The mock and live adapters use the same delivery interface. Live publishing requires explicit configuration and granted Page permissions. See [immediate publishing](PUBLISHING.md) for limits and failure behavior. No worker, schedule or background recovery runs in this milestone.
+The mock and live adapters use the same delivery interface. Live publishing requires explicit configuration and granted Page permissions. See [immediate publishing](PUBLISHING.md) for limits and failure behavior. Scheduling and automatic recovery remain future work.
+
+## Atlas core
+
+The API submits one batch of registered facebook.publish jobs containing only workspace and publication IDs. The registry validates payloads before insertion and execution. A unique idempotency key identifies a logical job. Conflicting payloads abort the batch. Each database transition and its event commit together.
+
+Celery carries a UUID on atlas.default with JSON serialization, late acknowledgments and prefetch one. A conditional update claims a pending or queued job and inserts the attempt in one transaction. A worker may win before the producer records dispatch. The producer cannot overwrite a running or terminal state. Provider I/O happens outside the database transaction. The worker commits the attempt and completed, failed or unknown outcome before projecting the result to Firestore. The broker holds no authoritative result state.

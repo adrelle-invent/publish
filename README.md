@@ -1,6 +1,6 @@
 # AD. Publish
 
-AD. Publish supports email/password authentication, personal workspaces and Facebook Page connections. Use [immediate publishing](docs/PUBLISHING.md) to save drafts, upload images and publish to connected Pages. Local publishing uses the mock adapter.
+AD. Publish supports email/password authentication, personal workspaces and Facebook Page connections. Use [immediate publishing](docs/PUBLISHING.md) to save drafts, upload images and publish to connected Pages. Local publishing uses the mock adapter. Compose applies Alembic migrations and starts the Atlas Celery worker alongside the API. See [job status and recovery](docs/PUBLISHING.md#failure-semantics).
 
 ## Start locally
 
@@ -35,6 +35,9 @@ After setup, stop any competing app containers and start only the data services.
 
 ```sh
 docker compose --env-file .env --env-file apps/api/.env -f infra/docker-compose.yml --profile firebase up -d --wait postgres redis firebase
+(cd apps/api && uv run alembic upgrade head)
+# Run the worker, API and web server in separate terminals
+(cd apps/api && FIREBASE_EMULATOR_HOST=127.0.0.1 uv run celery -A publish.worker:app worker --concurrency=2 --loglevel=INFO)
 (cd apps/api && FIREBASE_EMULATOR_HOST=127.0.0.1 uv run fastapi dev --port 3001)
 # In another terminal from the repository root
 (cd apps/web && npm run dev)

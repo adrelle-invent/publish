@@ -52,8 +52,14 @@ Local verification
 - Chromium exercised draft editing and deletion, unsaved navigation, private previews, two-Page mock photo publication, link and text publishing, history and mobile layout. A published identifier survived an API restart.
 - No live Facebook requests or public posts were made. Meta permissions and real provider behavior remain unverified. Hosted CI was not run.
 
-The next milestone is Atlas core, pending approval. Process interruption during a provider request still requires manual review. No automated retry runs.
-
 ## Google sign-in
 
 Added Google sign-in and registration through Firebase, reuse of the existing workspace session and direct support for the web environment template. All 12 frontend tests, lint, type checks and production build passed. Chromium completed emulator Google login, profile bootstrap, reload, sign-out and registration with the same workspace. Email login and password recovery also passed. The live Compose override passed configuration validation using a placeholder credential path. No live Google account or Firebase Admin credential was used.
+
+## Milestone 4 — Atlas core
+
+Implemented Psycopg 3, Alembic, persistent jobs, task registration, Celery delivery, atomic claims, attempts and events. Immediate publishing now returns HTTP 202. Workspace owners can inspect each job and its history. The results page polls active jobs and offers manual refresh.
+
+Local verification covered 35 unit tests, three infrastructure tests, 17 Firebase and publishing tests, 12 frontend tests, lint, type checks and a production web build. The isolated Firebase suite used temporary port substitutions to avoid the existing local stack. Verified migration upgrade, downgrade and upgrade, competing submissions and deliveries, unavailable PostgreSQL and Redis, missing projections and persistence across an API and worker rebuild. Chromium exercised two-Page photo delivery, the timeline, reload, history, mobile link publishing and draft deletion. All provider calls used mocks. Hosted CI and live services remain unverified.
+
+Next is Milestone 5, durable scheduling and dispatch recovery, pending approval.
