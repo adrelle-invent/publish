@@ -286,3 +286,38 @@ def test_disconnect_during_validation(api: TestClient) -> None:
     with patch.object(MockFacebook, "validate", side_effect=remove):
         assert api.post(url + "/validate", headers=headers).status_code == 409
     assert api.get(path, headers=headers).json()["accounts"] == []
+
+
+def test_drafts(api: TestClient) -> None:
+    headers = register()
+    url = connect(api, headers).removesuffix("/accounts") + "/posts"
+    response = api.post(url, headers=headers, json={"content": "First"})
+    assert response.status_code == 201, response.text
+    item = url + "/" + response.json()["id"]
+    assert api.get(item, headers=register()).status_code == 404
+    assert (
+        api.patch(
+            item, headers=headers, json={"revision": 1, "content": "Updated"}
+        ).json()["revision"]
+        == 2
+    )
+    assert (
+        api.patch(
+            item, headers=headers, json={"revision": 1, "content": "Stale"}
+        ).status_code
+        == 409
+    )
+    assert (
+        api.post(url, headers=headers, json={"link_url": "javascript:bad"}).status_code
+        == 422
+    )
+    api.post(url, headers=headers, json={"content": "Second"})
+    cursor = api.get(url + "?limit=1", headers=headers).json()["next_cursor"]
+    assert (
+        api.get(url + "?cursor=" + cursor, headers=headers).json()["items"][0][
+            "content"
+        ]
+        == "Updated"
+    )
+    assert api.delete(item + "?revision=2", headers=headers).status_code == 204
+    assert api.get(item, headers=headers).status_code == 404

@@ -7,8 +7,9 @@ from firebase_admin import firestore
 from google.cloud.firestore_v1 import Transaction, transactional
 from pydantic import BaseModel, Field
 
-from publish.accounts.flow import COOKIE, PREFIX, Config, Owner, browser, selection
+from publish.accounts.flow import COOKIE, PREFIX, Config, browser, selection
 from publish.integrations.base import ProviderError
+from publish.workspaces.dependencies import Owner
 
 router = APIRouter(prefix=PREFIX)
 

@@ -11,10 +11,9 @@ from fastapi.responses import RedirectResponse
 from firebase_admin import firestore
 from google.cloud.firestore_v1 import Client, Transaction, transactional
 
-from publish.core.auth import CurrentIdentity
 from publish.core.encryption import CredentialVault
 from publish.integrations.base import ConnectionProvider, Grant, ProviderError
-from publish.workspaces.router import owned_workspace
+from publish.workspaces.dependencies import Owner
 
 router = APIRouter()
 PREFIX = "/workspaces/{workspace_id}/accounts"
@@ -37,14 +36,6 @@ def connections(request: Request) -> Connections:
 
 
 Config = Annotated[Connections, Depends(connections)]
-
-
-def workspace_owner(identity: CurrentIdentity, workspace_id: str) -> str:
-    owned_workspace(identity, workspace_id)
-    return identity.uid
-
-
-Owner = Annotated[str, Depends(workspace_owner)]
 
 
 def browser(request: Request) -> tuple[str, str]:
