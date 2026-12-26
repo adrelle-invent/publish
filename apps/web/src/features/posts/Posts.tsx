@@ -184,7 +184,12 @@ export function Posts(props: Context) {
               className="flex flex-wrap items-center justify-between gap-4 p-5"
             >
               <div className="min-w-0 flex-1 basis-60">
-                <Status value={post.status} />
+                <div className="flex items-center gap-2">
+                  <Status value={post.status} />
+                  {post.account_ids.some((id) =>
+                    id.startsWith('facebook_mock_'),
+                  ) && <span className="badge badge-info">Demo</span>}
+                </div>
                 <p className="my-2 line-clamp-2 break-words font-medium">
                   {describe(post)}
                 </p>
@@ -340,6 +345,82 @@ export function Results(props: Context) {
       >
         Refresh results
       </button>
+    </section>
+  )
+}
+
+export function Overview(props: Context & { name: string }) {
+  const { items, loaded, footer } = useList<Post>(props, 'posts')
+  return (
+    <section className="grid gap-8">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <p className="mb-2 text-sm text-neutral-foreground">
+            Workspace overview
+          </p>
+          <h1 className="break-words text-3xl font-semibold tracking-tight">
+            {props.name}
+          </h1>
+        </div>
+        <Link className="button button-primary" to="/compose">
+          Create post
+        </Link>
+      </header>
+      <div className="card">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-5">
+          <h2 className="text-xl! font-semibold">Recent posts</h2>
+          <Link className="text-sm underline" to="/posts">
+            View all posts
+          </Link>
+        </div>
+        {!loaded ? (
+          <div className="p-5">{footer}</div>
+        ) : items.length === 0 ? (
+          <div className="grid justify-items-center gap-3 border-t border-border p-10 text-center">
+            <p className="font-semibold">Your first draft starts here</p>
+            <p className="max-w-md text-sm text-neutral-foreground">
+              Write a post or attach a photo. Connect a Facebook Page when
+              you’re ready to publish.
+            </p>
+            <Link className="button button-outline" to="/accounts">
+              Manage Pages
+            </Link>
+          </div>
+        ) : (
+          items.slice(0, 5).map((post) => (
+            <Link
+              key={post.id}
+              className="flex flex-wrap items-center justify-between gap-4 border-t border-border p-5 hover:bg-background"
+              to={(post.status === 'draft' ? '/compose/' : '/posts/') + post.id}
+            >
+              <div className="min-w-0 flex-1 basis-48">
+                <p className="line-clamp-1 break-words font-medium">
+                  {describe(post)}
+                </p>
+                <small className="text-neutral-foreground">
+                  {new Date(post.updated_at).toLocaleString()} ·{' '}
+                  {post.account_ids.length}{' '}
+                  {post.account_ids.length === 1 ? 'Page' : 'Pages'}
+                </small>
+              </div>
+              <div className="flex items-center gap-2">
+                <Status value={post.status} />
+                {post.account_ids.some((id) =>
+                  id.startsWith('facebook_mock_'),
+                ) && <span className="badge badge-info">Demo</span>}
+              </div>
+            </Link>
+          ))
+        )}
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <Link className="button button-outline" to="/publications">
+          Publication history
+        </Link>
+        <Link className="button button-outline" to="/settings/workspace">
+          Workspace settings
+        </Link>
+      </div>
     </section>
   )
 }

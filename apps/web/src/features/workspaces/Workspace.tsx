@@ -1,5 +1,5 @@
 import { Composer } from '../posts/Composer'
-import { Posts, Results, History } from '../posts/Posts'
+import { Posts, Results, History, Overview } from '../posts/Posts'
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Navigate, Route, Routes } from 'react-router'
 import { signOut, type User } from 'firebase/auth'
@@ -123,7 +123,7 @@ export function WorkspaceApp({ user }: { user: User }) {
             <Brand />
           </Link>
           <nav
-            className="order-last flex w-full flex-wrap gap-4 text-sm md:order-none md:w-auto md:pl-6"
+            className="order-last flex w-full flex-wrap gap-3 text-xs sm:text-sm md:order-none md:w-auto md:pl-6"
             aria-label="Workspace"
           >
             <NavLink className="aria-[current=page]:font-bold" to="/">
@@ -139,7 +139,7 @@ export function WorkspaceApp({ user }: { user: User }) {
               Accounts
             </NavLink>
             <NavLink
-              className="aria-[current=page]:font-bold"
+              className="hidden sm:inline aria-[current=page]:font-bold"
               to="/settings/workspace"
             >
               Settings
@@ -149,6 +149,17 @@ export function WorkspaceApp({ user }: { user: User }) {
             <summary className="button button-outline">Account ▾</summary>
             <div className="card absolute right-0 z-10 mt-2 w-56 gap-3 p-4 text-sm">
               <span className="break-all">{user.email}</span>
+              <Link
+                className="button button-outline sm:hidden!"
+                to="/settings/workspace"
+                onClick={(event) =>
+                  event.currentTarget
+                    .closest('details')
+                    ?.removeAttribute('open')
+                }
+              >
+                Settings
+              </Link>
               <button
                 className="button button-secondary"
                 onClick={() => {
@@ -206,23 +217,11 @@ export function WorkspaceApp({ user }: { user: User }) {
             <Route
               path="/"
               element={
-                <section className="card items-start gap-5 p-7">
-                  <span className="text-sm font-medium text-neutral-foreground">
-                    Your workspace
-                  </span>
-                  <h1 className="max-w-full break-words text-3xl font-semibold tracking-tight">
-                    {workspace.name}
-                  </h1>
-                  <p className="max-w-full break-all text-sm">
-                    Owner · {user.email}
-                  </p>
-                  <Link
-                    className="button button-primary"
-                    to="/settings/workspace"
-                  >
-                    Workspace settings
-                  </Link>
-                </section>
+                <Overview
+                  user={user}
+                  workspaceId={workspace.id}
+                  name={workspace.name}
+                />
               }
             />
             <Route

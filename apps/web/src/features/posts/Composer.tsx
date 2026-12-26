@@ -202,7 +202,7 @@ function Editor({
         <fieldset disabled={!!busy} className="card min-w-0 gap-6 p-5 sm:p-6">
           <div>
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-semibold">Publish to</h2>
+              <h2 className="text-lg! font-semibold">Publish to</h2>
               <Link to="/accounts" className="text-sm underline">
                 Manage Pages
               </Link>
@@ -347,7 +347,7 @@ function Editor({
           </div>
         </fieldset>
         <aside className="grid min-w-0 gap-3">
-          <h2 className="font-semibold">Facebook preview</h2>
+          <h2 className="text-lg! font-semibold">Facebook preview</h2>
           <article className="card">
             <header className="flex items-center gap-3 p-5">
               <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-tint font-semibold text-primary">
