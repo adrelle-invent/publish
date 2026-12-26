@@ -1,0 +1,17 @@
+# Roadmap
+
+| Milestone | Outcome |
+| --- | --- |
+| 0 | Local infrastructure, API health, web connectivity, tests and CI |
+| 1 | Firebase sign-in, workspace membership and ownership checks |
+| 2 | Facebook OAuth, credential protection and mock adapter after capability review |
+| 3 | Immediate publishing with duplicate and ambiguous outcome handling |
+| 4 | Persistent Atlas jobs, claims, attempts, history and Celery dispatch |
+| 5 | Scheduling, outbox, cancellation, calendar and rescheduling |
+| 6 | Retry policy, leases, recovery, replay and provider reconciliation |
+| 7 | Durable event delivery and Firestore synchronization |
+| 8 | Tracing, metrics and dashboards |
+| 9 | Synthetic reliability benchmarks from 1,000 to 1,000,000 jobs per day |
+| 10 | Hardening, restore drills, deployment, rollback and personal production use |
+
+Review each milestone and obtain approval before implementation. Evaluate Atlas extraction after production use.
