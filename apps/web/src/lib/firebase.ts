@@ -7,9 +7,8 @@ const config = local
   ? { projectId: 'demo-publish', apiKey: 'demo-publish' }
   : { projectId, apiKey: import.meta.env.VITE_FIREBASE_API_KEY }
 
-export const auth = config.projectId && config.apiKey
-  ? getAuth(initializeApp(config))
-  : null
+export const auth =
+  config.projectId && config.apiKey ? getAuth(initializeApp(config)) : null
 
 if (auth && local) {
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })

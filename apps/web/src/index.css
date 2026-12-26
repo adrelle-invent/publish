@@ -1,10 +1,16 @@
-@import "tailwindcss";
-@import "@adrelle/design-system/app.css";
+@import 'tailwindcss';
+@import '@adrelle/design-system/app.css';
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
 }
-.button.button-lg, .form-input.form-input-lg { font-size: 1rem; height: 2.875rem; }
-.form-label { font-size: .875rem; }
+.button.button-lg,
+.form-input.form-input-lg {
+  font-size: 1rem;
+  height: 2.875rem;
+}
+.form-label {
+  font-size: 0.875rem;
+}

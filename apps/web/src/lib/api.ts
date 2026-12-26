@@ -9,3 +9,30 @@ export async function isReady(signal: AbortSignal): Promise<boolean> {
     return false
   }
 }
+
+export async function api<T>(
+  user: import('firebase/auth').User,
+  path: string,
+  signal: AbortSignal,
+  method = 'GET',
+  data?: unknown,
+): Promise<T> {
+  const token = await user.getIdToken()
+  const response = await fetch('/api/v1/' + path, {
+    method,
+    cache: 'no-store',
+    signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+    headers: {
+      Authorization: 'Bearer ' + token,
+      ...(data ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: data ? JSON.stringify(data) : undefined,
+  })
+  if (!response.ok)
+    throw new Error(
+      response.status === 401
+        ? 'Sign out and sign in again.'
+        : 'Cannot reach your workspace. Try again.',
+    )
+  return response.json()
+}
