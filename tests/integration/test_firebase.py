@@ -321,3 +321,33 @@ def test_drafts(api: TestClient) -> None:
     )
     assert api.delete(item + "?revision=2", headers=headers).status_code == 204
     assert api.get(item, headers=headers).status_code == 404
+
+
+def test_private_media(api: TestClient) -> None:
+    from io import BytesIO
+
+    from PIL import Image
+
+    headers = register()
+    base = connect(api, headers).removesuffix("/accounts")
+    out = BytesIO()
+    Image.new("RGB", (8, 8), "red").save(out, "PNG")
+    uploaded = api.post(
+        base + "/media",
+        headers=headers,
+        files={"file": ("pic.png", out.getvalue(), "image/png")},
+    )
+    assert uploaded.status_code == 201, uploaded.text
+    key = uploaded.json()["id"]
+    url = base + "/media/" + key
+    assert api.get(url, headers=register()).status_code == 404
+    assert api.get(url, headers=headers).headers["content-type"] == "image/png"
+    draft = api.post(base + "/posts", headers=headers, json={"media_ids": [key]}).json()
+    assert api.delete(url, headers=headers).status_code == 409
+    assert (
+        api.delete(
+            base + "/posts/" + draft["id"] + "?revision=1", headers=headers
+        ).status_code
+        == 204
+    )
+    assert api.delete(url, headers=headers).status_code == 204

@@ -40,7 +40,7 @@ def emulator_app(host: str) -> Iterator[None]:
 
 
 @contextmanager
-def firebase_app(project_id: str) -> Iterator[None]:
+def firebase_app(project_id: str, bucket: str = "") -> Iterator[None]:
     if any(
         os.getenv(key)
         for key in (
@@ -54,7 +54,11 @@ def firebase_app(project_id: str) -> Iterator[None]:
             "Remove emulator endpoints before connecting to a live project"
         )
     app = firebase_admin.initialize_app(
-        options={"projectId": project_id, "httpTimeout": 10}
+        options={
+            "projectId": project_id,
+            "httpTimeout": 10,
+            "storageBucket": bucket or f"{project_id}.firebasestorage.app",
+        }
     )
     try:
         yield
