@@ -37,3 +37,26 @@ def emulator_app(host: str) -> Iterator[None]:
                 os.environ.pop(key, None)
             else:
                 os.environ[key] = value
+
+
+@contextmanager
+def firebase_app(project_id: str) -> Iterator[None]:
+    if any(
+        os.getenv(key)
+        for key in (
+            "FIREBASE_AUTH_EMULATOR_HOST",
+            "FIRESTORE_EMULATOR_HOST",
+            "STORAGE_EMULATOR_HOST",
+            "FIREBASE_STORAGE_EMULATOR_HOST",
+        )
+    ):
+        raise RuntimeError(
+            "Remove emulator endpoints before connecting to a live project"
+        )
+    app = firebase_admin.initialize_app(
+        options={"projectId": project_id, "httpTimeout": 10}
+    )
+    try:
+        yield
+    finally:
+        firebase_admin.delete_app(app)

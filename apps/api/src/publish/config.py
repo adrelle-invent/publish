@@ -41,3 +41,4 @@ class Settings(BaseSettings):
     REDIS_HOST: str = "127.0.0.1"
     REDIS_PORT: int = 6379
     FIREBASE_EMULATOR_HOST: str = ""
+    FIREBASE_PROJECT_ID: str = ""

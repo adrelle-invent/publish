@@ -5,7 +5,7 @@ from fastapi import FastAPI
 
 from publish.config import Settings
 from publish.core.database import create_database
-from publish.core.firebase import emulator_app
+from publish.core.firebase import emulator_app, firebase_app
 from publish.core.health import router
 from publish.core.logging import RequestLogging, configure_logging, log
 from publish.core.redis import create_redis
@@ -21,7 +21,16 @@ def create_app(settings: Settings) -> FastAPI:
             app.state.redis = create_redis(settings)
             stack.push_async_callback(app.state.redis.aclose)
             if settings.FIREBASE_EMULATOR_HOST:
+                if settings.APP_ENV != "local" or settings.FIREBASE_PROJECT_ID:
+                    raise RuntimeError(
+                        "Emulators require local mode without a live project"
+                    )
                 stack.enter_context(emulator_app(settings.FIREBASE_EMULATOR_HOST))
+            elif settings.FIREBASE_PROJECT_ID:
+                stack.enter_context(firebase_app(settings.FIREBASE_PROJECT_ID))
+            app.state.firebase_enabled = bool(
+                settings.FIREBASE_PROJECT_ID or settings.FIREBASE_EMULATOR_HOST
+            )
             log.info("app.started", environment=settings.APP_ENV)
             yield
         log.info("app.stopped")
