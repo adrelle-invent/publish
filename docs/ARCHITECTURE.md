@@ -48,10 +48,16 @@ The authenticated composer saves workspace-scoped drafts under workspaces/{id}/p
 
 The immediate publishing service reads the draft and selected accounts. A conditional Firestore batch changes the draft to publishing and creates immutable content snapshots under workspaces/{id}/publications. The batch assigns a job UUID per Page. Concurrent submissions reuse these identifiers and the workspace-scoped idempotency keys. Provider calls run outside the batch. Each result and the aggregate post status are persisted together. Unknown outcomes require inspection.
 
-The mock and live adapters use the same delivery interface. Live publishing requires explicit configuration and granted Page permissions. See [immediate publishing](PUBLISHING.md) for limits and failure behavior. Scheduling and automatic recovery remain future work.
+The mock and live adapters use the same delivery interface. Live publishing requires explicit configuration and granted Page permissions. See [immediate publishing](PUBLISHING.md) for limits and failure behavior. Automatic recovery after a worker claim remains future work.
 
 ## Atlas core
 
 The API submits one batch of registered facebook.publish jobs containing only workspace and publication IDs. The registry validates payloads before insertion and execution. A unique idempotency key identifies a logical job. Conflicting payloads abort the batch. Each database transition and its event commit together.
 
 Celery carries a UUID on atlas.default with JSON serialization, late acknowledgments and prefetch one. A conditional update claims a pending or queued job and inserts the attempt in one transaction. A worker may win before the producer records dispatch. The producer cannot overwrite a running or terminal state. Provider I/O happens outside the database transaction. The worker commits the attempt and completed, failed or unknown outcome before projecting the result to Firestore. The broker holds no authoritative result state.
+
+## Durable scheduling
+
+Each job and its outbox row commit together. Scheduled jobs become eligible at their UTC due time. Immediate jobs still dispatch on submission, with a ten-second recovery delay. The scheduler polls PostgreSQL once per idle second, locks one due outbox row with FOR UPDATE SKIP LOCKED and advances its next delivery by 30 seconds before releasing the lock. Broker I/O happens after commit. An interrupted send, a lost message or a slow queue can cause repeated delivery until a worker atomically claims the job and removes the outbox row.
+
+Schedule changes lock all Page jobs in UUID order. Every job must be unclaimed and match the caller's generation. Rescheduling increments the generation and moves the outbox deadlines. Cancellation removes the rows. Workers check the current due time and state on every delivery. A stale message cannot run a job early. The calendar reads PostgreSQL and loads matching snapshots from Firestore. A failed Firestore cancellation update may leave stale list entries while Atlas still prevents execution.

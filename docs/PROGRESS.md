@@ -63,3 +63,11 @@ Implemented Psycopg 3, Alembic, persistent jobs, task registration, Celery deliv
 Local verification covered 35 unit tests, three infrastructure tests, 17 Firebase and publishing tests, 12 frontend tests, lint, type checks and a production web build. The isolated Firebase suite used temporary port substitutions to avoid the existing local stack. Verified migration upgrade, downgrade and upgrade, competing submissions and deliveries, unavailable PostgreSQL and Redis, missing projections and persistence across an API and worker rebuild. Chromium exercised two-Page photo delivery, the timeline, reload, history, mobile link publishing and draft deletion. All provider calls used mocks. Hosted CI and live services remain unverified.
 
 Next is Milestone 5, durable scheduling and dispatch recovery, pending approval.
+
+## Milestone 5 — Durable scheduling
+
+Implemented per-Page due times, transactional outbox recovery, a standalone scheduler, workspace calendar, cancellation and rescheduling. A generation check and ordered database locks protect changes across all Pages until the first claim. The composer accepts local time, and results link future deliveries to the calendar.
+
+Local verification passed 35 unit, five infrastructure, 19 Firebase and publishing, and 12 frontend tests. Ruff, Pyright, Oxlint, TypeScript, the production build and migration round trip passed. The isolated Firebase suite used temporary port substitutions. Four concurrent dispatchers selected one due delivery. A simulated lost message produced one execution after redelivery. Two mock Page jobs became overdue while the scheduler was stopped and both completed once after restart. Chromium verified creation, reload, cross-month rescheduling and mobile cancellation. Hosted CI and live publishing remain unverified.
+
+Next is Milestone 6, reliability and failure recovery, pending approval. A worker crash after claim still requires manual review.

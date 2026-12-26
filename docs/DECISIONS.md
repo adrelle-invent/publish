@@ -38,3 +38,9 @@ Use Firebase GoogleAuthProvider and a popup on both authentication forms. Worksp
 - Use Psycopg 3 throughout. SQLAlchemy uses its async interface for health probes. Synchronous FastAPI handlers and prefork workers open short-lived Psycopg connections per Atlas transaction. This avoids sharing connections across forks and keeps resource management simple at the initial workload.
 - Run Alembic as a one-shot service before the API and worker. Keep the Atlas registry, persistence and Celery adapter independent of business modules.
 - Keep provider credentials and content in Firebase. Assign UUIDs during reservation so an interrupted request can reuse the same jobs. Suppress duplicate execution at claim time and disable automatic provider retries. Defer the dispatch outbox, leases and durable projection delivery to milestones 5–7.
+
+## Milestone 5
+
+- Use PostgreSQL timestamps and a separate polling scheduler. This keeps long delays out of Redis and permits recovery after restarts. A busy queue may receive duplicate messages, which the existing claim guard suppresses.
+- Store the original schedule separately from the current due time so a duplicate submission cannot undo an edit. Treat a post as one scheduling unit across all Pages. The first worker claim closes the edit window.
+- Keep the scheduler independent of Firebase credentials and provider adapters. The scheduler sends only job IDs and never retries a claimed provider operation.

@@ -1,4 +1,4 @@
-# Immediate publishing
+# Immediate and scheduled publishing
 
 ## Try it locally
 
@@ -11,6 +11,14 @@ Run `make setup` and `make up-full`. Sign in at [AD. Publish](http://127.0.0.1:5
 5. If a response is lost, refresh the results and inspect the destination Page before starting another post. Creating a new draft creates a separate publishing operation.
 
 The UI filters the posts loaded so far. Use **Load more** to fetch older records. Needs attention includes failed, partially published and unconfirmed posts.
+
+## Scheduling
+
+Use **Schedule for later** and choose a future time in the displayed browser timezone. The browser converts the selected local time to UTC. Saving a draft leaves it unscheduled. The monthly calendar shows upcoming and overdue posts waiting for delivery. Select a day to filter, or refresh the month to see current changes.
+
+A schedule covers every selected Page. Rescheduling and cancellation require the current generation from the calendar. They return 409 if another edit won or any worker has already claimed a target. Cancellation preserves the submitted snapshot and history. Create a new draft to publish different content.
+
+Before upgrading, review outstanding pending and queued jobs with the deployment owner. Stop old workers before enabling schedules. The migration puts all unclaimed jobs into the outbox. Use the same database, broker, Firebase project and provider mode for each deployment. Downgrade refuses to discard scheduling data.
 
 ## Limits and storage
 
@@ -31,6 +39,10 @@ All paths below are relative to /api/v1/workspaces/{workspace_id}. Use a Firebas
 | POST /media | Multipart upload using the file field |
 | GET /media/{id}, DELETE /media/{id} | Private preview or removal |
 | POST /posts/{id}/publish | Submit the saved revision with `{"revision":1}`. HTTP 202 returns post_id, status and publications with job_id per Page |
+| POST /posts/{id}/publish | Add `scheduled_at` with an explicit UTC offset to the revision for scheduled delivery |
+| GET /calendar?start=...&end=... | Timezone-aware start inclusive and end exclusive, up to 43 days |
+| PATCH /posts/{id}/schedule | Send generation and a new future scheduled_at |
+| POST /posts/{id}/cancel | Send generation to cancel all Pages |
 | GET /jobs/{job_id} | Execution status, attempt count, timestamps and result |
 | GET /jobs/{job_id}/attempts | Worker and outcome per attempt |
 | GET /jobs/{job_id}/history | Ordered execution events |
@@ -45,15 +57,15 @@ A single atomic Firestore batch checks the saved draft update time, reserves its
 
 Workers may process different Pages concurrently. The results screen refreshes every two seconds for up to 30 polls. Expand a job for execution history. A confirmed rejection is failed. A timeout, server failure, or missing success identifier is unknown. Unknown takes precedence over partial success in the aggregate status. A mixed success and confirmed rejection is partially_published. Each target retains its own result. No automatic provider retries run.
 
-PostgreSQL must commit all Page jobs before acceptance. Firestore and PostgreSQL have separate transactions. After a 503 or interrupted submission, resubmit the same saved revision to complete registration or redispatch pending jobs. Older publications without a job ID remain read-only.
+PostgreSQL must commit all Page jobs before acceptance. Firestore and PostgreSQL have separate transactions. After a 503 or interrupted submission, resubmit the same saved revision and original scheduled time to complete registration or redispatch pending jobs. Older publications without a job ID remain read-only.
 
-For a pending job after a broker outage, restore Redis and run the command below from the repository root with its UUID. For a terminal job the same command repairs the Firestore publication and aggregate post status from the recorded outcome. Use the matching deployment and Firebase configuration. The example targets the local emulator stack.
+After a broker outage, restore Redis and check that the scheduler is running. It automatically redispatches unclaimed jobs. For manual dispatch of a due pending job, run the command below from the repository root with its UUID. For a terminal job the same command repairs the Firestore publication and aggregate post status from the recorded outcome. Use the matching deployment and Firebase configuration. The example targets the local emulator stack.
 
 ```sh
 docker compose --env-file .env --env-file apps/api/.env -f infra/docker-compose.yml exec worker python -m publish.worker JOB_UUID
 ```
 
-A lost queued message or a worker crash during execution can leave a job queued or running indefinitely. The command refuses both states. Check the worker logs and destination Page before taking further action. An unknown result requires manual review. The results endpoint can read committed outcomes during a Firestore projection failure, while lists may remain stale until repair.
+A worker crash after claiming a job can leave it running indefinitely. The command refuses queued and running states. Check the worker logs and destination Page before taking further action. An unknown result requires manual review. The results endpoint can read committed outcomes during a Firestore projection failure, while lists may remain stale until repair.
 
 ## Live publishing
 

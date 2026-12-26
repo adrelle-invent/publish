@@ -7,7 +7,7 @@
 | 2 | Facebook Page connection implemented and mock tested. Live verification pending |
 | 3 | Immediate publishing implemented and mock tested. Live verification pending |
 | 4 | Complete — Persistent Atlas jobs, claims, attempts, history and Celery dispatch |
-| 5 | Scheduling, outbox, cancellation, calendar and rescheduling |
+| 5 | Complete — Scheduling, outbox, cancellation, calendar and rescheduling |
 | 6 | Retry policy, leases, recovery, replay and provider reconciliation |
 | 7 | Durable event delivery and Firestore synchronization |
 | 8 | Tracing, metrics and dashboards |

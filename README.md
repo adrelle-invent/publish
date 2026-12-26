@@ -1,6 +1,6 @@
 # AD. Publish
 
-AD. Publish supports email/password authentication, personal workspaces and Facebook Page connections. Use [immediate publishing](docs/PUBLISHING.md) to save drafts, upload images and publish to connected Pages. Local publishing uses the mock adapter. Compose applies Alembic migrations and starts the Atlas Celery worker alongside the API. See [job status and recovery](docs/PUBLISHING.md#failure-semantics).
+AD. Publish supports email/password authentication, personal workspaces and Facebook Page connections. Use [immediate publishing](docs/PUBLISHING.md) to save drafts, upload images and publish to connected Pages. Local publishing uses the mock adapter. Compose applies Alembic migrations and starts the Atlas scheduler and Celery worker alongside the API. See [job status and recovery](docs/PUBLISHING.md#failure-semantics).
 
 ## Start locally
 
@@ -23,6 +23,10 @@ Setup installs locked dependencies, creates the root .env for Compose host ports
 
 Use `make logs` to follow logs and `make down` to remove containers while retaining named volumes. Run `make up-full` after backend changes or dependency changes. Vite reloads frontend source automatically. `make build` builds the default images.
 
+## Scheduled publishing
+
+Choose **Schedule for later** in Compose. Use **Calendar** to reschedule or cancel all Pages for a post. See [scheduling and recovery](docs/PUBLISHING.md#scheduling) before upgrading an existing deployment. The scheduler picks up existing pending and queued Atlas jobs.
+
 ## Connect demo Pages
 
 Run `make setup` again when upgrading from Milestone 1. It generates a separate credential encryption key and selects mock Facebook mode when those settings are absent. Run `make up-full`, sign in and open [Accounts](http://127.0.0.1:5173/accounts). Choose **Connect Facebook**, select one or both editable Pages and confirm. Use **Check access**, **Reconnect** or **Disconnect** on a saved Page. The demo makes no requests to Meta.
@@ -36,7 +40,8 @@ After setup, stop any competing app containers and start only the data services.
 ```sh
 docker compose --env-file .env --env-file apps/api/.env -f infra/docker-compose.yml --profile firebase up -d --wait postgres redis firebase
 (cd apps/api && uv run alembic upgrade head)
-# Run the worker, API and web server in separate terminals
+# Run the scheduler, worker, API and web server in separate terminals
+(cd apps/api && uv run python -m publish.scheduler)
 (cd apps/api && FIREBASE_EMULATOR_HOST=127.0.0.1 uv run celery -A publish.worker:app worker --concurrency=2 --loglevel=INFO)
 (cd apps/api && FIREBASE_EMULATOR_HOST=127.0.0.1 uv run fastapi dev --port 3001)
 # In another terminal from the repository root
