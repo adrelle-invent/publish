@@ -1,0 +1,85 @@
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
+from uuid import uuid4
+
+import pytest
+from pydantic import BaseModel
+
+from publish.atlas import Atlas, Result, Submission
+from publish.config import Settings
+from publish.core.database import connect_atlas
+
+pytestmark = pytest.mark.infrastructure
+
+
+class Payload(BaseModel):
+    number: int
+
+
+def test_competing_clients_and_workers():
+    connect = partial(connect_atlas, Settings.model_validate({}))
+    calls = []
+
+    def dispatch(key):
+        with connect() as db:
+            assert db.execute(
+                "SELECT id FROM atlas.jobs WHERE id=%s", (key,)
+            ).fetchone()
+        calls.append(key)
+
+    def client():
+        atlas = Atlas(connect, dispatch)
+        atlas.register("test", Payload, lambda job: Result(status="completed"))
+        return atlas
+
+    key = str(uuid4())
+
+    def submit(_):
+        return (
+            client()
+            .submit(Submission(task="test", payload={"number": 1}, idempotency_key=key))
+            .id
+        )
+
+    with ThreadPoolExecutor(4) as pool:
+        ids = list(pool.map(submit, range(4)))
+        assert len(set(ids)) == 1 and set(calls) == set(ids)
+        assert (
+            sum(
+                bool(job)
+                for job in pool.map(lambda i: client().execute(i, "worker"), ids)
+            )
+            == 1
+        )
+    atlas = client()
+    job = atlas.get_job(ids[0])
+    assert job and job.status == "completed" and job.attempt_count == 1
+    assert len(atlas.history(job.id, attempts=True)) == 1
+    assert [e["event"] for e in atlas.history(job.id)] == [
+        "job.submitted",
+        "job.dispatched",
+        "job.claimed",
+        "job.started",
+        "job.completed",
+    ]
+    with pytest.raises(ValueError):
+        atlas.submit(
+            Submission(task="test", payload={"number": 2}, idempotency_key=key)
+        )
+
+
+def test_pending_and_ambiguous():
+    def unavailable(_):
+        raise RuntimeError("private")
+
+    atlas = Atlas(partial(connect_atlas, Settings.model_validate({})), unavailable)
+    s = Submission(task="test", payload={"number": 1}, idempotency_key=str(uuid4()))
+    with pytest.raises(ValueError):
+        atlas.submit(s)
+    atlas.register("test", Payload, unavailable)
+    atlas.submit(s)
+    pending = atlas.get_job(s.id)
+    assert pending and pending.status == "pending"
+    job = atlas.execute(s.id, "fast")
+    assert job and job.result == Result(status="unknown")
+    assert atlas.execute(s.id, "duplicate") is None
