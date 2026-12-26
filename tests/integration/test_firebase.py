@@ -61,3 +61,30 @@ def test_concurrent_bootstrap(api: TestClient) -> None:
         .get()
     )
     assert len(rows) == 1
+
+
+def test_ownership(api: TestClient) -> None:
+    first, second = register(), register()
+    url = "/api/v1/workspaces"
+    for headers in (first, second):
+        assert api.post("/api/v1/auth/bootstrap", headers=headers).status_code == 200
+    rows = api.get(url, headers=first).json()
+    assert len(rows) == 1
+    target = url + "/" + rows[0]["id"]
+    assert api.get(target).status_code == 401
+    assert (
+        api.get(target, headers={"Authorization": "Bearer invalid"}).status_code == 401
+    )
+    assert api.get(target, headers=second).status_code == 404
+    assert api.patch(target, headers=second, json={"name": "Other"}).status_code == 404
+    assert api.get(target, headers=first).json() == rows[0]
+    assert api.patch(target, headers=first, json={"name": "   "}).status_code == 422
+    assert (
+        api.patch(
+            target, headers=first, json={"name": "Mine", "owner_id": "someone"}
+        ).status_code
+        == 422
+    )
+    assert api.patch(target, headers=first, json={"name": " Mine "}).status_code == 200
+    assert api.get(target, headers=first).json()["name"] == "Mine"
+    assert api.get(url, headers=second).json()[0]["id"] != rows[0]["id"]

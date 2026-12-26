@@ -10,6 +10,7 @@ from publish.core.health import router
 from publish.core.logging import RequestLogging, configure_logging, log
 from publish.core.redis import create_redis
 from publish.users.router import router as users_router
+from publish.workspaces.router import router as workspace_router
 
 
 def create_app(settings: Settings) -> FastAPI:
@@ -42,6 +43,7 @@ def create_app(settings: Settings) -> FastAPI:
     app.add_middleware(RequestLogging)
     app.include_router(router)
     app.include_router(users_router, prefix="/api/v1")
+    app.include_router(workspace_router, prefix="/api/v1")
     return app
 
 
