@@ -1,9 +1,11 @@
 from fastapi import APIRouter, HTTPException, Query
 
-from publish.posts.models import DocumentId
+from publish.accounts.flow import Config
+from publish.posts.models import DocumentId, Revision
 from publish.posts.repository import listing, load, workspace
 from publish.publishing.models import Publication
 from publish.publishing.repository import publications
+from publish.publishing.service import publish_now
 from publish.workspaces.dependencies import Owner
 
 router = APIRouter(prefix="/workspaces/{workspace_id}")
@@ -37,3 +39,10 @@ def detail(workspace_id: str, owner: Owner, publication_id: DocumentId) -> Publi
     if not data:
         raise HTTPException(404, "Publication unavailable")
     return Publication.model_validate(data)
+
+
+@router.post("/posts/{post_id}/publish")
+def publish(
+    workspace_id: str, post_id: DocumentId, owner: Owner, body: Revision, config: Config
+) -> list[Publication]:
+    return publish_now(workspace_id, post_id, body.revision, config)

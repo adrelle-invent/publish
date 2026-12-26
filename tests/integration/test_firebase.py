@@ -396,3 +396,52 @@ def test_reserve_revision(api: TestClient) -> None:
         ).status_code
         == 404
     )
+
+
+@pytest.mark.parametrize("ambiguous", [False, True])
+def test_immediate_publication(api: TestClient, ambiguous: bool) -> None:
+    from unittest.mock import patch
+
+    from publish.integrations.base import ProviderError, UnknownOutcome
+    from publish.integrations.facebook.mock import MockFacebook
+
+    headers, base, targets = draft_targets(api)
+    post = api.post(
+        base + "/posts",
+        headers=headers,
+        json={"content": "News", "account_ids": targets},
+    ).json()
+    url = base + "/posts/" + post["id"]
+
+    def submit(_: int) -> int:
+        return api.post(
+            url + "/publish", headers=headers, json={"revision": 1}
+        ).status_code
+
+    assert (
+        api.post(url + "/publish", headers=headers, json={"revision": 2}).status_code
+        == 409
+    )
+    assert (
+        api.post(url + "/publish", headers=register(), json={"revision": 1}).status_code
+        == 404
+    )
+    with patch.object(
+        MockFacebook,
+        "publish",
+        side_effect=[
+            "demo_123",
+            UnknownOutcome() if ambiguous else ProviderError("expired"),
+        ],
+    ) as provider:
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            assert list(pool.map(submit, range(3))) == [200, 200, 200]
+        assert submit(4) == 200
+        assert provider.call_count == 2
+    assert api.get(url, headers=headers).json()["status"] == (
+        "unknown" if ambiguous else "partially_published"
+    )
+    results = api.get(url + "/publications", headers=headers).json()
+    assert results[0]["external_post_id"] == "demo_123"
+    assert results[1]["status"] == ("unknown" if ambiguous else "failed")
+    assert len(api.get(base + "/publications", headers=headers).json()["items"]) == 2
