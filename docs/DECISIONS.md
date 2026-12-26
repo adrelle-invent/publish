@@ -21,3 +21,10 @@
 - Keep OAuth state and pending grants in Firestore so callback processing survives an API restart. Require browser binding, user identity and workspace ownership before persistence.
 - Use Fernet with a dedicated key ring. Bind each encrypted payload to its storage context. Keep provider secrets out of frontend responses.
 - Limit discovery to Pages with explicit content tasks for selection. Defer publishing scopes and posting to Milestone 3.
+
+## Milestone 3
+
+- Use the post revision and target ID to identify a publication. Compare the draft's Firestore update time in an atomic write batch. This prevents duplicate dispatch and stale edits without competing read locks.
+- Keep immutable submitted posts, private image references and one content snapshot per destination. A new draft is a separate operation.
+- Publish sequentially to at most five Pages. Record explicit provider rejections separately from uncertain outcomes. Do not retry a provider write after an uncertain result.
+- Require both an explicit deployment setting and granted permissions for live publishing. Default local tests to the simulated provider.

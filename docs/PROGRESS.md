@@ -40,3 +40,16 @@ Local verification on 2026-12-26
 - Live Meta OAuth, permission approval and real Page access remain unverified. No external posts were made. Hosted CI has not been run.
 
 Milestone 3 requires approval and separate verification of publishing permissions before live posting.
+
+## Milestone 3 — Immediate publishing
+
+Implemented revision-checked drafts, private image uploads, text, link and photo delivery, per-Page snapshots and history. The composer supports up to five Pages. Overview shows recent activity and labels simulated posts. See [publishing setup and limitations](PUBLISHING.md).
+
+Local verification
+
+- 51 backend tests passed with 91% combined statement coverage. Eight frontend tests passed. Ruff, Pyright, Oxlint, TypeScript and the production build passed.
+- Concurrent transactions initially caused intermittent errors during reservation. The conditional batch passed three repeated runs of the four contention and guard tests. A separate test verified that an intervening edit preserves the newer draft and prevents delivery.
+- Chromium exercised draft editing and deletion, unsaved navigation, private previews, two-Page mock photo publication, link and text publishing, history and mobile layout. A published identifier survived an API restart.
+- No live Facebook requests or public posts were made. Meta permissions and real provider behavior remain unverified. Hosted CI was not run.
+
+The next milestone is Atlas core, pending approval. Process interruption during a provider request still requires manual review. No automated retry runs.

@@ -41,3 +41,11 @@ The accounts routes require workspace ownership. The public callback consumes a 
 Under /api/v1/workspaces/{id}/accounts, GET lists active connections, POST facebook/connect begins authorization, GET or DELETE facebook/pending reads or cancels selection, and POST facebook/confirm stores selected accounts. POST {account}/validate checks access. DELETE {account} disconnects. GET /api/v1/oauth/facebook/callback handles the provider redirect.
 
 Provider network calls occur outside transactions. A validation write checks that the credential version is unchanged. Rate limits and outages preserve the previous status. The Facebook adapter and mock share the connection contract. Publishing remains separate.
+
+## Posts and immediate publishing
+
+The authenticated composer saves workspace-scoped drafts under workspaces/{id}/posts. A draft revision changes on every edit. Draft writes adjust media references transactionally. Media bytes stay in private Firebase Storage and Firestore holds metadata. The API checks owner access before draft, preview and history operations.
+
+The immediate publishing service reads the draft and selected accounts. A conditional Firestore batch changes the draft to publishing and creates immutable content snapshots under workspaces/{id}/publications. Only the caller whose batch succeeds receives new work. Concurrent submissions of the same revision return existing records. Provider calls run outside the batch. Each result and the aggregate post status are persisted together. Unknown outcomes require inspection.
+
+The mock and live adapters use the same delivery interface. Live publishing requires explicit configuration and granted Page permissions. See [immediate publishing](PUBLISHING.md) for limits and failure behavior. No worker, schedule or background recovery runs in this milestone.

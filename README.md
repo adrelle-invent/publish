@@ -1,6 +1,6 @@
 # AD. Publish
 
-AD. Publish supports email/password authentication, personal workspaces and Facebook Page connections. Publishing is planned.
+AD. Publish supports email/password authentication, personal workspaces and Facebook Page connections. Use [immediate publishing](docs/PUBLISHING.md) to save drafts, upload images and publish to connected Pages. Local publishing uses the mock adapter.
 
 ## Start locally
 
