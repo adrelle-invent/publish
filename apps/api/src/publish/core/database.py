@@ -4,17 +4,23 @@ from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 from publish.config import Settings
 
 
-def create_database(settings: Settings) -> AsyncEngine:
-    url = URL.create(
-        "postgresql+asyncpg",
+def database_url(settings: Settings) -> URL:
+    return URL.create(
+        "postgresql+psycopg",
         username="publish",
         password=settings.POSTGRES_PASSWORD.get_secret_value(),
         host=settings.PG_HOST,
         port=settings.PG_PORT,
         database="publish",
     )
+
+
+def create_database(settings: Settings) -> AsyncEngine:
     return create_async_engine(
-        url, pool_pre_ping=True, pool_timeout=2, connect_args={"timeout": 2}
+        database_url(settings),
+        pool_pre_ping=True,
+        pool_timeout=2,
+        connect_args={"connect_timeout": 2},
     )
 
 
