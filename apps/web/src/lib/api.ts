@@ -10,6 +10,14 @@ export async function isReady(signal: AbortSignal): Promise<boolean> {
   }
 }
 
+export class ApiError extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
 export async function api<T>(
   user: import('firebase/auth').User,
   path: string,
@@ -29,7 +37,8 @@ export async function api<T>(
     body: data ? JSON.stringify(data) : undefined,
   })
   if (!response.ok)
-    throw new Error(
+    throw new ApiError(
+      response.status,
       response.status === 401
         ? 'Sign out and sign in again.'
         : 'Cannot reach your workspace. Try again.',

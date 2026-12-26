@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Navigate, Route, Routes } from 'react-router'
 import { signOut, type User } from 'firebase/auth'
 import { Brand } from '../../Brand'
+import { Accounts } from '../accounts/Accounts'
 import { api } from '../../lib/api'
 import { auth } from '../../lib/firebase'
 
@@ -126,6 +127,9 @@ export function WorkspaceApp({ user }: { user: User }) {
             <NavLink className="aria-[current=page]:font-bold" to="/">
               Overview
             </NavLink>
+            <NavLink className="aria-[current=page]:font-bold" to="/accounts">
+              Accounts
+            </NavLink>
             <NavLink
               className="aria-[current=page]:font-bold"
               to="/settings/workspace"
@@ -187,6 +191,27 @@ export function WorkspaceApp({ user }: { user: User }) {
                     Workspace settings
                   </Link>
                 </section>
+              }
+            />
+            <Route
+              path="/accounts"
+              element={
+                <Accounts
+                  user={user}
+                  workspaceId={workspace.id}
+                  choosing={false}
+                />
+              }
+            />
+            <Route
+              path="/accounts/facebook/select"
+              element={
+                <Accounts
+                  key="select"
+                  user={user}
+                  workspaceId={workspace.id}
+                  choosing
+                />
               }
             />
             <Route
