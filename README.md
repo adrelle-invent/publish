@@ -1,6 +1,6 @@
 # AD. Publish
 
-Milestone 0 provides a local development environment and a service connectivity screen. Social publishing is planned.
+Milestone 1 supports email/password authentication and one personal workspace per account. Social publishing is planned.
 
 ## Start locally
 
@@ -8,25 +8,27 @@ Install Docker with Compose v2, Make, OpenSSL, uv and Node 26.15.1 with npm. Run
 
 ```sh
 make setup
-make up
+make up-full
 make ps
 curl -fsS http://127.0.0.1:5173/api/health/ready
 ```
 
 Open [the web app](http://127.0.0.1:5173) or [API docs](http://127.0.0.1:3001/docs).
-The screen checks readiness on load and when you click **Check again**.
+Choose **Create an account** with a test email and a password of at least six characters. Open **Settings** to rename the workspace. Refresh to verify persistence. Use **Account** to sign out. Password reset links appear in the local Firebase emulator logs instead of being emailed. Use only test credentials.
+
+The [status screen](http://127.0.0.1:5173/status) remains public. For infrastructure-only work, `make up` leaves Firebase disabled. Use `make up-full` to enable authentication and rebuild both apps.
 
 Setup installs locked dependencies, creates the root .env for Compose host ports and fills missing APP_KEY and POSTGRES_PASSWORD values in apps/api/.env. Keep both local. The API example lists additional options. The key requires 32 or more URL-safe characters. PostgreSQL initializes its password on first startup. Changing the file alone will not rotate an existing database password.
 
-Use `make logs` to follow logs and `make down` to remove containers while retaining named volumes. Run `make up` after backend changes or dependency changes. Vite reloads frontend source automatically. `make build` builds the default images.
+Use `make logs` to follow logs and `make down` to remove containers while retaining named volumes. Run `make up-full` after backend changes or dependency changes. Vite reloads frontend source automatically. `make build` builds the default images.
 
 ## Run application processes on the host
 
 After setup, stop any competing app containers and start only the data services.
 
 ```sh
-docker compose --env-file .env --env-file apps/api/.env -f infra/docker-compose.yml up -d --wait postgres redis
-(cd apps/api && uv run fastapi dev --port 3001)
+docker compose --env-file .env --env-file apps/api/.env -f infra/docker-compose.yml --profile firebase up -d --wait postgres redis firebase
+(cd apps/api && FIREBASE_EMULATOR_HOST=127.0.0.1 uv run fastapi dev --port 3001)
 # In another terminal from the repository root
 (cd apps/web && npm run dev)
 ```
@@ -40,6 +42,7 @@ Use `make up-full` for the optional demo-publish project. Initial startup downlo
 ## Verification
 
 - `make check` runs lint, type checks, isolated tests and the web production build.
+- `make auth-test` runs account provisioning, password recovery and cross-user authorization tests against the emulators. It creates disposable accounts.
 - `make integration` exercises real PostgreSQL and Redis from the host after startup.
 - `make test`, `make lint`, `make typecheck` and `make format` run narrower checks. Formatting uses Ruff on Python.
 - CI runs these checks on pull requests and pushes to main, then exercises the container stack and Vite proxy.

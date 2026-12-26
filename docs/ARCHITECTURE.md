@@ -11,3 +11,19 @@ Application logs use JSON by default and console output in debug mode. Request l
 Publish will own authentication, business rules, provider adapters and reconciliation. Firestore will own business records and Storage will hold media. Atlas will own jobs, attempts, retries and durable events in PostgreSQL. Redis will deliver Celery messages. Workers and API will share an image. Atlas must remain independent of FastAPI, Firebase and Publish modules.
 
 Use idempotent submission and reconciliation across data stores. A provider timeout after a write can represent success. Reconcile before retrying ambiguous side effects. No exactly-once external guarantee is assumed.
+
+## Identity and workspace ownership
+
+The browser uses Firebase Auth for email/password registration, login, recovery and session restoration. It requests the current ID token for each API call and sends it as a bearer credential. The Vite proxy passes /api/v1/ through unchanged. The browser has no direct Firestore access.
+
+FastAPI verifies identity through Firebase Admin, checks expiry and derives the data path from the verified UID. Missing or invalid identity produces 401. A disabled Firebase client on the API produces 503 for authenticated requests. Local emulator settings are restricted to the local environment.
+
+| Method | Path under /api/v1 | Behavior |
+| --- | --- | --- |
+| POST | /auth/bootstrap | Create or refresh the caller's profile |
+| GET | /users/me | Fetch the caller's provisioned profile |
+| GET | /workspaces | List the caller's personal workspace |
+| GET | /workspaces/{id} | Require both membership and ownership |
+| PATCH | /workspaces/{id} | Rename with a trimmed name of 1–80 characters |
+
+One Firestore transaction creates users/{uid}, workspaces/{id} and workspaces/{id}/members/{uid}. Concurrent requests read the same profile and converge on the stored default_workspace_id. Renames check the owner membership and owner_id in the same transaction as the write. Missing and inaccessible workspaces both return 404. Membership roles beyond owner and team operations are deferred.

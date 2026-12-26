@@ -2,8 +2,8 @@
 
 | Milestone | Outcome |
 | --- | --- |
-| 0 | Local infrastructure, API health, web connectivity, tests and CI |
-| 1 | Firebase sign-in, workspace membership and ownership checks |
+| 0 | Complete — Local infrastructure, API health, web connectivity, tests and CI |
+| 1 | Complete — Firebase sign-in, workspace membership and ownership checks |
 | 2 | Facebook OAuth, credential protection and mock adapter after capability review |
 | 3 | Immediate publishing with duplicate and ambiguous outcome handling |
 | 4 | Persistent Atlas jobs, claims, attempts, history and Celery dispatch |

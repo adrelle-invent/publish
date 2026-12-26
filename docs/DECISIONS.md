@@ -7,3 +7,10 @@
 - Keep Firebase behind a profile so basic work is independent of Java and emulator downloads.
 - Remove the global 256 MiB development cap. Establish workload-specific limits from measurement before deployment.
 - Defer schema tooling until the first Atlas schema. No execution or business tables exist in the application yet.
+
+## Milestone 1
+
+- Use Firebase email/password and client-managed sessions. No custom password store or application refresh token.
+- Run synchronous Firebase SDK operations in FastAPI synchronous dependencies and handlers, keeping blocking calls off the event loop.
+- Create a single personal workspace per user. Store an explicit owner membership to support future collaboration. Defer invitations, additional roles and switching.
+- Keep the emulator profile optional. Local authentication requires make up-full. Reject emulator configuration in staging and production. Revocation checks and email verification policy remain production hardening work.
