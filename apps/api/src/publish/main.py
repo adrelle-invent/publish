@@ -31,6 +31,7 @@ def create_app(settings: Settings) -> FastAPI:
             stack.push_async_callback(app.state.database.dispose)
             app.state.redis = create_redis(settings)
             stack.push_async_callback(app.state.redis.aclose)
+            app.state.check_revoked = settings.APP_ENV != "local"
             app.state.firebase_enabled = bool(
                 settings.FIREBASE_PROJECT_ID or settings.FIREBASE_EMULATOR_HOST
             )
@@ -49,7 +50,10 @@ def create_app(settings: Settings) -> FastAPI:
         log.info("app.stopped")
 
     app = FastAPI(
-        title=settings.APP_NAME, version=settings.APP_VERSION, lifespan=lifespan
+        title=settings.APP_NAME,
+        version=settings.APP_VERSION,
+        lifespan=lifespan,
+        openapi_url="/openapi.json" if settings.APP_ENV == "local" else None,
     )
     app.add_middleware(RequestLogging)
     app.include_router(router)

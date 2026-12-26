@@ -171,6 +171,7 @@ def test_claim_blocks_changes_to_all_targets():
 @pytest.mark.parametrize("effect", [False, True])
 def test_expired_lease_fences_late_worker(effect):
     import time
+
     from publish.atlas.recovery import begin_effect, recover, review
 
     connect = partial(connect_atlas, Settings.model_validate({}))

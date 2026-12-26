@@ -30,8 +30,16 @@ def current_identity(
     if not request.app.state.firebase_enabled:
         raise HTTPException(503, "Authentication is unavailable")
     try:
-        claims = auth.verify_id_token(token.credentials)
-    except (ValueError, auth.InvalidIdTokenError):
+        claims = auth.verify_id_token(
+            token.credentials,
+            check_revoked=getattr(request.app.state, "check_revoked", False),
+        )
+    except (
+        ValueError,
+        auth.InvalidIdTokenError,
+        auth.UserDisabledError,
+        auth.UserNotFoundError,
+    ):
         raise unauthorized() from None
     except FirebaseError:
         raise HTTPException(503, "Authentication is unavailable") from None

@@ -40,5 +40,6 @@ def connect_atlas(settings: Settings):
         password=settings.POSTGRES_PASSWORD.get_secret_value(),
         dbname="publish",
         connect_timeout=2,
+        options="-c statement_timeout=10000 -c lock_timeout=3000",
         row_factory=dict_row,
     )

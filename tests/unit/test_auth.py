@@ -39,3 +39,26 @@ def test_emulator_rejected_outside_local_mode() -> None:
         TestClient(create_app(settings)),
     ):
         pass
+
+
+def test_revoked_session_rejected():
+    from firebase_admin import auth
+
+    api = FastAPI()
+    api.state.firebase_enabled = api.state.check_revoked = True
+
+    @api.get("/")
+    def protected(identity: CurrentIdentity) -> str:
+        return identity.uid
+
+    with patch(
+        "publish.core.auth.auth.verify_id_token",
+        side_effect=auth.RevokedIdTokenError("revoked"),
+    ) as verify:
+        assert (
+            TestClient(api)
+            .get("/", headers={"Authorization": "Bearer revoked"})
+            .status_code
+            == 401
+        )
+        verify.assert_called_once_with("revoked", check_revoked=True)

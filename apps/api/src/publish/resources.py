@@ -19,10 +19,18 @@ def resources(settings: Settings, stack: ExitStack) -> Connections | None:
         stack.enter_context(
             firebase_app(settings.FIREBASE_PROJECT_ID, settings.FIREBASE_STORAGE_BUCKET)
         )
+    if settings.APP_ENV != "local" and (
+        settings.APP_DEBUG or not settings.FIREBASE_PROJECT_ID
+    ):
+        raise ValueError(
+            "A live project and debug disabled are required outside local development"
+        )
     connections = None
     if settings.FACEBOOK_MODE != "disabled":
         key = settings.SOCIAL_CREDENTIAL_ENCRYPTION_KEY
-        if not key or key.get_secret_value() == settings.APP_KEY.get_secret_value():
+        if not key or settings.APP_KEY.get_secret_value() in [
+            v.strip() for v in key.get_secret_value().split(",")
+        ]:
             raise ValueError("Configure a separate social credential key")
         if settings.FACEBOOK_MODE == "mock":
             if settings.APP_ENV != "local" or settings.FIREBASE_PROJECT_ID:

@@ -729,3 +729,62 @@ def test_schedule_management(api: TestClient):
             api.get(base + "/jobs/" + item["job_id"], headers=headers).json()["status"]
             == "cancelled"
         )
+
+
+def test_webhook_signature(api: TestClient):
+    import hmac
+    import json
+    from typing import Any
+
+    from pydantic import SecretStr
+
+    app: Any = api.app
+    secret = uuid4().hex
+    app.state.webhook_secret = SecretStr(secret)
+    app.state.webhook_token = SecretStr(uuid4().hex)
+    path = "/api/v1/webhooks/facebook"
+    assert api.get(path).status_code == 403
+    assert (
+        api.get(
+            path,
+            params={
+                "hub.mode": "subscribe",
+                "hub.verify_token": app.state.webhook_token.get_secret_value(),
+                "hub.challenge": "abc",
+            },
+        ).text
+        == "abc"
+    )
+    page = str(uuid4().int)[:18]
+    raw = json.dumps(
+        {
+            "entry": [
+                {
+                    "id": page,
+                    "time": 20,
+                    "changes": [
+                        {
+                            "field": "feed",
+                            "value": {"post_id": page + "_1", "verb": "add"},
+                        }
+                    ],
+                }
+            ]
+        }
+    ).encode()
+    headers = {
+        "x-hub-signature-256": "sha256="
+        + hmac.digest(secret.encode(), raw, "sha256").hex()
+    }
+    assert api.post(path, content=raw + b" ", headers=headers).status_code == 403
+    for _ in range(2):
+        assert api.post(path, content=raw, headers=headers).status_code == 200
+    with app.state.atlas.connect() as db:
+        assert (
+            len(
+                db.execute(
+                    "SELECT FROM facebook_notifications WHERE page=%s", (page,)
+                ).fetchall()
+            )
+            == 1
+        )
