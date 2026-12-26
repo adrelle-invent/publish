@@ -59,6 +59,8 @@ services:
       postgres: {condition: service_healthy}
 
   worker:
+    stop_grace_period: 110s
+    restart: unless-stopped
     <<: *backend
     pull_policy: never
     command: ["celery", "-A", "publish.worker:app", "worker", "--concurrency=2", "--loglevel=INFO"]
@@ -72,6 +74,7 @@ services:
       test: ["CMD-SHELL", "celery -A publish.worker:app inspect ping -d celery@$$HOSTNAME --timeout=2 | grep -q pong"]
 
   projector:
+    stop_grace_period: 45s
     <<: *backend
     pull_policy: never
     command: ["python", "-m", "publish.projector"]
@@ -79,6 +82,7 @@ services:
     depends_on: *dependencies
 
   scheduler:
+    stop_grace_period: 20s
     <<: *backend
     pull_policy: never
     command: ["python", "-m", "publish.scheduler"]
@@ -86,6 +90,8 @@ services:
     depends_on: *dependencies
 
   api:
+    stop_grace_period: 45s
+    restart: unless-stopped
     <<: *backend
     build: ../apps/api
     ports: ["127.0.0.1:${API_PORT:-3001}:3001"]

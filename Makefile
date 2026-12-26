@@ -15,11 +15,18 @@ setup:
 up:
 	$(COMPOSE) up -d --build --wait
 
+.PHONY: observe monitor
+observe:
+	OTEL_EXPORTER_OTLP_ENDPOINT=http://lgtm:4317 FIREBASE_EMULATOR_HOST=firebase $(COMPOSE) --profile firebase --profile observability up -d --build
+
+monitor:
+	bash infra/ops/monitor.sh
+
 up-full:
 	FIREBASE_EMULATOR_HOST=firebase $(COMPOSE) --profile firebase up -d --build --wait
 
 down:
-	$(COMPOSE) --profile firebase down
+	$(COMPOSE) --profile firebase --profile observability down
 
 logs:
 	$(COMPOSE) --profile firebase logs -f

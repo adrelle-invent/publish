@@ -1,0 +1,11 @@
+[Unit]
+Description=Publish execution and recovery alerts
+After=docker.service
+
+[Service]
+Type=oneshot
+User=publish
+WorkingDirectory=/srv/publish
+ExecStart=/usr/bin/bash infra/ops/monitor.sh
+TimeoutStartSec=45
+SyslogIdentifier=publish-monitor
