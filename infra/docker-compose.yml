@@ -6,6 +6,16 @@ x-health: &health
   retries: 12
   start_period: 10s
 
+x-backend: &backend
+  image: ${COMPOSE_PROJECT_NAME:-publish}-api
+  env_file: ../apps/api/.env
+  environment:
+    PG_HOST: postgres
+    FIREBASE_EMULATOR_HOST: ${FIREBASE_EMULATOR_HOST:-}
+    REDIS_HOST: redis
+    PG_PORT: "5432"
+    REDIS_PORT: "6379"
+  volumes: ["../apps/api/src:/app/src:ro"]
 services:
   postgres:
     image: postgres:18-alpine
@@ -27,20 +37,30 @@ services:
       <<: *health
       test: ["CMD", "redis-cli", "ping"]
 
-  api:
-    build: ../apps/api
-    ports: ["127.0.0.1:${API_PORT:-3001}:3001"]
-    env_file: ../apps/api/.env
-    environment:
-      PG_HOST: postgres
-      FIREBASE_EMULATOR_HOST: ${FIREBASE_EMULATOR_HOST:-}
-      REDIS_HOST: redis
-      PG_PORT: "5432"
-      REDIS_PORT: "6379"
-    volumes: ["../apps/api/src:/app/src:ro"]
+  migrate:
+    <<: *backend
+    pull_policy: never
+    command: ["alembic", "upgrade", "head"]
     depends_on:
       postgres: {condition: service_healthy}
+
+  worker:
+    <<: *backend
+    pull_policy: never
+    command: ["celery", "-A", "publish.worker:app", "worker", "--concurrency=2", "--loglevel=INFO"]
+    depends_on: &dependencies
+      migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}
+    healthcheck:
+      <<: *health
+      interval: 20s
+      test: ["CMD-SHELL", "celery -A publish.worker:app inspect ping -d celery@$$HOSTNAME --timeout=2 | grep -q pong"]
+
+  api:
+    <<: *backend
+    build: ../apps/api
+    ports: ["127.0.0.1:${API_PORT:-3001}:3001"]
+    depends_on: *dependencies
     healthcheck:
       <<: *health
       test: ["CMD", "curl", "-fsS", "http://localhost:3001/health/ready"]

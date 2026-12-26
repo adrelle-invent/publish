@@ -1,7 +1,7 @@
 # Use with docker-compose.yml and the web env file. Keep Admin credentials
-# outside the repository and mount them only into the API container.
+# outside the repository and mount them into the API and worker containers.
 services:
-  api:
+  api: &live
     environment:
       FIREBASE_PROJECT_ID: ${PROJECT_ID:?Set PROJECT_ID in apps/web/.env}
       FIREBASE_STORAGE_BUCKET: ${STORAGE_BUCKET:-}
@@ -15,6 +15,7 @@ services:
         read_only: true
         bind:
           create_host_path: false
+  worker: *live
   web:
     environment:
       VITE_FIREBASE_EMULATOR: "false"

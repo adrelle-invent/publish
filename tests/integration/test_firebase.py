@@ -123,7 +123,7 @@ def test_password_reset(api: TestClient) -> None:
         assert api.post("/api/v1/auth/bootstrap", headers=headers).status_code == 200
 
 
-def connect(api: TestClient, headers: dict[str, str]) -> str:
+def connect(api: TestClient | httpx.Client, headers: dict[str, str]) -> str:
     profile = api.post("/api/v1/auth/bootstrap", headers=headers).json()
     return "/api/v1/workspaces/" + profile["default_workspace_id"] + "/accounts"
 
@@ -153,7 +153,9 @@ def test_oauth_flow(api: TestClient) -> None:
     assert redirect(url).endswith("error=expired")
 
 
-def authorize(api: TestClient, headers: dict[str, str], base: str) -> None:
+def authorize(
+    api: TestClient | httpx.Client, headers: dict[str, str], base: str
+) -> None:
     url = api.post(base + "/facebook/connect", headers=headers).json()["url"]
     assert (
         api.get(url, follow_redirects=False).headers["location"]
@@ -353,7 +355,9 @@ def test_private_media(api: TestClient) -> None:
     assert api.delete(url, headers=headers).status_code == 204
 
 
-def draft_targets(api: TestClient) -> tuple[dict[str, str], str, list[str]]:
+def draft_targets(
+    api: TestClient | httpx.Client,
+) -> tuple[dict[str, str], str, list[str]]:
     headers = register()
     path = connect(api, headers)
     authorize(api, headers, path)
@@ -560,3 +564,37 @@ def test_edit_during_reservation_preserves_draft(api: TestClient) -> None:
         2,
     )
     assert api.get(base + "/publications", headers=headers).json()["items"] == []
+
+
+def test_compose_worker() -> None:
+    """Exercise real HTTP, Redis and prefork workers on the local mock stack."""
+    import os
+    import time
+
+    port = int(os.getenv("API_PORT", "3001"))
+    with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=15) as client:
+        headers, base, targets = draft_targets(client)
+        client.headers.update(headers)
+        assert all(t.startswith("facebook_mock_") for t in targets)
+        post = client.post(
+            base + "/posts", json={"content": "Worker test", "account_ids": targets}
+        ).json()
+        path = base + "/posts/" + post["id"]
+
+        def submit():
+            response = client.post(path + "/publish", json={"revision": 1})
+            assert response.status_code == 202
+            return [item["job_id"] for item in response.json()["publications"]]
+
+        ids = submit()
+        assert len(set(ids)) == 2 and submit() == ids
+        for _ in range(60):
+            if client.get(path).json()["status"] == "published":
+                break
+            time.sleep(0.5)
+        else:
+            pytest.fail("Worker did not publish both mock targets")
+        for key in ids:
+            job = client.get(base + "/jobs/" + key).json()
+            assert job["status"] == "completed" and job["attempt_count"] == 1
+            assert job["result"]["data"]["external_post_id"].startswith("demo_")
