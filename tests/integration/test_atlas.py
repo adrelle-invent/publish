@@ -118,3 +118,51 @@ def test_schedule_guard_and_batch_cancel():
         assert not db.execute(
             "SELECT FROM atlas.outbox WHERE job_id=ANY(%s)", (keys,)
         ).fetchall()
+
+
+def test_claim_blocks_changes_to_all_targets():
+    from datetime import UTC, datetime, timedelta
+    from threading import Event
+
+    started, release = Event(), Event()
+
+    def handler(job):
+        started.set()
+        assert release.wait(10)
+        return Result(status="completed")
+
+    atlas = Atlas(partial(connect_atlas, Settings.model_validate({})), lambda _: None)
+    atlas.register("test", Payload, handler)
+    future = datetime.now(UTC) + timedelta(days=1)
+    batch = [
+        Submission(
+            task="test",
+            payload={"number": i},
+            idempotency_key=str(uuid4()),
+            scheduled_at=future,
+        )
+        for i in range(2)
+    ]
+    keys = [job.id for job in atlas.submit_many(batch)]
+    # Advance the job clock without making these test deliveries visible to a live scheduler.
+    with atlas.connect() as db:
+        db.execute("UPDATE atlas.jobs SET scheduled_at=now() WHERE id=ANY(%s)", (keys,))
+    with ThreadPoolExecutor(1) as pool:
+        execution = pool.submit(atlas.execute, keys[0], "active")
+        try:
+            assert started.wait(5)
+            for change in (None, future):
+                with pytest.raises(ValueError):
+                    atlas.change_schedule(keys, 0, change)
+            assert atlas.execute(keys[0], "duplicate") is None
+            untouched = atlas.get_job(keys[1])
+            assert (
+                untouched
+                and untouched.generation == 0
+                and untouched.status == "pending"
+            )
+        finally:
+            release.set()
+        result = execution.result()
+        assert result and result.status == "completed"
+    atlas.change_schedule(keys[1:], 0, None)
