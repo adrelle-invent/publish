@@ -32,12 +32,16 @@ it('requires a target and content, updates the preview and saves a draft', async
   render(<RouterProvider router={router} />)
   const publish = (await screen.findByText('Publish now')) as HTMLButtonElement
   expect(publish.disabled).toBe(true)
-  fireEvent.click(screen.getByRole('checkbox'))
+  fireEvent.click(screen.getByRole('checkbox', { name: /Journal/ }))
   fireEvent.change(screen.getByLabelText('Post content'), {
     target: { value: 'A new story' },
   })
   expect(screen.getByRole('article').textContent).toContain('A new story')
   expect(publish.disabled).toBe(false)
+  fireEvent.click(screen.getByLabelText('Schedule for later'))
+  fireEvent.click(screen.getByText('Schedule post'))
+  expect(screen.getByRole('alert').textContent).toContain('future')
+  expect(api).toHaveBeenCalledTimes(1)
   fireEvent.click(screen.getByText('Save draft'))
   expect(await screen.findByText('Saved')).toBeTruthy()
   expect(vi.mocked(api).mock.calls[1][4]).toMatchObject({

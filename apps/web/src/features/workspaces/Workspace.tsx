@@ -1,3 +1,4 @@
+import { Calendar } from '../posts/Calendar'
 import { Composer } from '../posts/Composer'
 import { Posts, Results, History, Overview } from '../posts/Posts'
 import { useEffect, useRef, useState } from 'react'
@@ -132,6 +133,9 @@ export function WorkspaceApp({ user }: { user: User }) {
             <NavLink className="aria-[current=page]:font-bold" to="/compose">
               Compose
             </NavLink>
+            <NavLink className="aria-[current=page]:font-bold" to="/calendar">
+              Calendar
+            </NavLink>
             <NavLink className="aria-[current=page]:font-bold" to="/posts">
               Posts
             </NavLink>
@@ -201,6 +205,10 @@ export function WorkspaceApp({ user }: { user: User }) {
               element={
                 <Composer key="edit" user={user} workspaceId={workspace.id} />
               }
+            />
+            <Route
+              path="/calendar"
+              element={<Calendar user={user} workspaceId={workspace.id} />}
             />
             <Route
               path="/posts"

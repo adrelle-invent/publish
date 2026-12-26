@@ -1,3 +1,4 @@
+import { futureTime, zone } from './schedule'
 import { useEffect, useState, useRef } from 'react'
 import { Link, useBlocker, useNavigate, useParams } from 'react-router'
 import { api, ApiError } from '../../lib/api'
@@ -66,6 +67,8 @@ function Editor({
   )
   const [selected, setSelected] = useState(post?.account_ids ?? [])
   const [error, setError] = useState('')
+  const [when, setWhen] = useState('')
+  const [later, setLater] = useState(false)
   const [busy, setBusy] = useState('')
   const controller = useRef<AbortController | null>(null)
   const leaving = useRef(false)
@@ -102,12 +105,23 @@ function Editor({
   async function save(publish: boolean) {
     if (busy) return
     setError('')
+    const scheduled_at = publish && later ? futureTime(when) : null
+    if (publish && later && !scheduled_at)
+      return setError('Choose a valid future date and time.')
     if (link && !/^https?:\/\//i.test(link))
       return setError('Enter a full http or https link.')
     if (
       publish &&
       !window.confirm(
-        (targets.mode === 'mock' ? 'Simulate publishing' : 'Publish now') +
+        (scheduled_at
+          ? (targets.mode === 'mock' ? 'Schedule demo' : 'Schedule post') +
+            ' for ' +
+            new Date(scheduled_at).toLocaleString() +
+            ' ' +
+            zone
+          : targets.mode === 'mock'
+            ? 'Simulate publishing'
+            : 'Publish now') +
           ' to ' +
           chosen.map((a) => a.name).join(', ') +
           '?',
@@ -153,19 +167,26 @@ function Editor({
         ).catch(() => {})
       if (publish) {
         submitting = true
-        setBusy('Publishing…')
+        setBusy(scheduled_at ? 'Scheduling…' : 'Publishing…')
         await api(
           user,
           base + '/posts/' + saved.id + '/publish',
           signal,
           'POST',
-          { revision: saved.revision },
+          { revision: saved.revision, scheduled_at },
         )
       }
       leaving.current = true
-      navigate(publish ? '/posts/' + saved.id : '/posts?view=draft', {
-        replace: true,
-      })
+      navigate(
+        scheduled_at
+          ? '/calendar?month=' + when.slice(0, 7)
+          : publish
+            ? '/posts/' + saved.id
+            : '/posts?view=draft',
+        {
+          replace: true,
+        },
+      )
     } catch (e) {
       if (signal.aborted) return
       if (submitting && saved) {
@@ -332,6 +353,28 @@ function Editor({
               </button>
             )}
           </div>
+          <div className="grid gap-3">
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={later}
+                onChange={(e) => setLater(e.target.checked)}
+              />{' '}
+              Schedule for later
+            </label>
+            {later && (
+              <label className="grid gap-2 text-sm">
+                Publish date and time · {zone}
+                <input
+                  className="input w-full min-w-0"
+                  type="datetime-local"
+                  value={when}
+                  onChange={(e) => setWhen(e.target.value)}
+                />
+                <small>Saving a draft leaves it unscheduled.</small>
+              </label>
+            )}
+          </div>
           {error && (
             <p role="alert" className="text-sm text-danger">
               {error}
@@ -349,7 +392,7 @@ function Editor({
               disabled={!valid}
               onClick={() => void save(true)}
             >
-              {busy || 'Publish now'}
+              {busy || (later ? 'Schedule post' : 'Publish now')}
             </button>
           </div>
         </fieldset>
