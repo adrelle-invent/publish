@@ -1,0 +1,63 @@
+from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
+from uuid import uuid4
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+from firebase_admin import firestore
+
+from publish.config import Settings
+from publish.main import create_app
+
+pytestmark = [pytest.mark.infrastructure, pytest.mark.firebase]
+
+
+@pytest.fixture
+def api() -> Iterator[TestClient]:
+    settings = Settings.model_validate(
+        {
+            "FIREBASE_EMULATOR_HOST": "127.0.0.1",
+            "FIREBASE_PROJECT_ID": "",
+            "APP_ENV": "local",
+        }
+    )
+    with TestClient(create_app(settings)) as client:
+        yield client
+
+
+def register() -> dict[str, str]:
+    response = httpx.post(
+        "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-publish",
+        json={
+            "email": f"{uuid4()}@example.com",
+            "password": uuid4().hex,
+            "returnSecureToken": True,
+        },
+        timeout=10,
+    )
+    response.raise_for_status()
+    return {"Authorization": "Bearer " + response.json()["idToken"]}
+
+
+def test_concurrent_bootstrap(api: TestClient) -> None:
+    headers = register()
+
+    def submit(_: int) -> str:
+        response = api.post("/api/v1/auth/bootstrap", headers=headers)
+        assert response.status_code == 200, response.text
+        return response.json()["default_workspace_id"]
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        ids = set(pool.map(submit, range(4)))
+    user = api.get("/api/v1/users/me", headers=headers).json()
+    assert ids == {user["default_workspace_id"]}
+    from google.cloud.firestore_v1.base_query import FieldFilter
+
+    rows = (
+        firestore.client()
+        .collection("workspaces")
+        .where(filter=FieldFilter("owner_id", "==", user["uid"]))
+        .get()
+    )
+    assert len(rows) == 1

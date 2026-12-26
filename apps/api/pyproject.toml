@@ -42,4 +42,4 @@ pythonVersion = "3.12"
 
 [tool.pytest.ini_options]
 asyncio_default_fixture_loop_scope = "function"
-markers = ["infrastructure: requires running infrastructure"]
+markers = ["firebase: requires Firebase emulators", "infrastructure: requires running infrastructure"]

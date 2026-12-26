@@ -46,7 +46,11 @@ test:
 	cd apps/web && npm test
 
 integration:
-	$(API) pytest -c pyproject.toml ../../tests -m infrastructure
+	$(API) pytest -c pyproject.toml ../../tests -m 'infrastructure and not firebase'
 
 check: lint typecheck test
 	cd apps/web && npm run build
+
+.PHONY: auth-test
+auth-test:
+	$(API) pytest -c pyproject.toml ../../tests -m firebase
