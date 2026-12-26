@@ -1,12 +1,14 @@
 from datetime import UTC, datetime
 from typing import Literal
 
+from cryptography.fernet import InvalidToken
 from fastapi import APIRouter, HTTPException, Request, Response
 from firebase_admin import firestore
 from google.cloud.firestore_v1 import Transaction, transactional
 from pydantic import BaseModel, Field
 
 from publish.accounts.flow import COOKIE, PREFIX, Config, Owner, browser, selection
+from publish.integrations.base import ProviderError
 
 router = APIRouter(prefix=PREFIX)
 
@@ -117,3 +119,74 @@ def cancel(
     db.collection("social_oauth").document(state).delete(timeout=5)
     response.delete_cookie(COOKIE, path="/api/v1")
     return {"canceled": True}
+
+
+@router.post("/{account_id}/validate")
+def validate(
+    workspace_id: str, account_id: str, owner: Owner, config: Config
+) -> Account:
+    db = firestore.client()
+    ref = db.collection("workspaces").document(workspace_id)
+    credentials = ref.collection("social_credentials").document(account_id)
+    account_ref = ref.collection("social_accounts").document(account_id)
+    data = account_ref.get(timeout=5).to_dict()
+    snapshot = credentials.get(timeout=5)
+    record = snapshot.to_dict()
+    if (
+        not record
+        or not data
+        or data["mode"] != config.mode
+        or data["status"] == "disconnected"
+    ):
+        raise HTTPException(404, "Account unavailable")
+    account = Account.model_validate(data)
+    try:
+        token = config.vault.open(credentials.path, record["ciphertext"])
+        config.provider.validate(account.provider_account_id, token)
+        account.status = "connected"
+    except InvalidToken:
+        raise HTTPException(503, "Credential key unavailable") from None
+    except ProviderError as error:
+        if error.reason == "rate_limited":
+            raise HTTPException(429, "Facebook rate limit reached") from None
+        if error.reason not in ("revoked", "expired", "insufficient_permissions"):
+            raise HTTPException(503, "Facebook unavailable") from None
+        account.status = error.reason
+    account.updated_at = account.last_validated_at = datetime.now(UTC)
+
+    @transactional
+    def persist(tx: Transaction) -> None:
+        current = credentials.get(transaction=tx, timeout=5)
+        if not current.exists or current.update_time != snapshot.update_time:
+            raise HTTPException(409, "Account changed during validation")
+        tx.update(
+            account_ref,
+            {
+                "status": account.status,
+                "last_validated_at": account.last_validated_at,
+                "updated_at": account.updated_at,
+            },
+        )
+
+    persist(db.transaction())
+    return account
+
+
+@router.delete("/{account_id}")
+def disconnect(
+    workspace_id: str, account_id: str, owner: Owner, config: Config
+) -> dict:
+    db = firestore.client()
+    ref = db.collection("workspaces").document(workspace_id)
+    account = ref.collection("social_accounts").document(account_id)
+
+    @transactional
+    def remove(tx: Transaction) -> None:
+        data = account.get(transaction=tx, timeout=5).to_dict()
+        if not data or data["mode"] != config.mode:
+            raise HTTPException(404, "Account unavailable")
+        tx.delete(ref.collection("social_credentials").document(account_id))
+        tx.update(account, {"status": "disconnected", "updated_at": datetime.now(UTC)})
+
+    remove(db.transaction())
+    return {"status": "disconnected"}

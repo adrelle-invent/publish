@@ -198,3 +198,43 @@ def test_confirm(api: TestClient) -> None:
     authorize(api, headers, path)
     assert api.delete(path + "/facebook/pending", headers=headers).status_code == 200
     assert api.get(path + "/facebook/pending", headers=headers).status_code == 400
+
+
+def test_validation_and_disconnect(api: TestClient) -> None:
+    from unittest.mock import patch
+
+    from publish.integrations.base import ProviderError
+    from publish.integrations.facebook.mock import MockFacebook
+
+    headers, other = register(), register()
+    path = connect(api, headers)
+    authorize(api, headers, path)
+    result = api.post(
+        path + "/facebook/confirm", headers=headers, json={"page_ids": ["1"]}
+    )
+    account = result.json()[0]["id"]
+    url = path + "/" + account
+    assert api.get(path, headers=other).status_code == 404
+    assert api.post(url + "/validate", headers=other).status_code == 404
+    assert api.delete(url, headers=other).status_code == 404
+    assert api.post(url + "/validate", headers=headers).json()["last_validated_at"]
+    with patch.object(
+        MockFacebook, "validate", side_effect=ProviderError("rate_limited")
+    ):
+        assert api.post(url + "/validate", headers=headers).status_code == 429
+    assert api.get(path, headers=headers).json()["accounts"][0]["status"] == "connected"
+    with patch.object(MockFacebook, "validate", side_effect=ProviderError("expired")):
+        assert (
+            api.post(url + "/validate", headers=headers).json()["status"] == "expired"
+        )
+    assert api.delete(url, headers=headers).status_code == 200
+    assert api.get(path, headers=headers).json()["accounts"] == []
+    assert api.post(url + "/validate", headers=headers).status_code == 404
+    credential = (
+        firestore.client()
+        .collection("workspaces")
+        .document(path.split("/")[-2])
+        .collection("social_credentials")
+        .document(account)
+    )
+    assert not credential.get().exists
