@@ -53,7 +53,10 @@ def create_app(settings: Settings) -> FastAPI:
                         raise ValueError("Mock accounts require local mode")
                     provider = MockFacebook()
                 else:
-                    if settings.FIREBASE_EMULATOR_HOST:
+                    if (
+                        settings.FIREBASE_EMULATOR_HOST
+                        or not settings.FIREBASE_PROJECT_ID
+                    ):
                         raise ValueError(
                             "Live Facebook credentials require a live Firebase project"
                         )

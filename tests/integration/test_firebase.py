@@ -238,3 +238,51 @@ def test_validation_and_disconnect(api: TestClient) -> None:
         .document(account)
     )
     assert not credential.get().exists
+
+
+def test_callback_expires_and_requires_initiating_browser(api: TestClient) -> None:
+    from datetime import UTC, datetime, timedelta
+    from urllib.parse import parse_qs, urlsplit
+
+    headers = register()
+    path = connect(api, headers) + "/facebook"
+    url = api.post(path + "/connect", headers=headers).json()["url"]
+    state = parse_qs(urlsplit(url).query)["state"][0]
+    ref = firestore.client().collection("social_oauth").document(state)
+    cookies = api.cookies
+    api.cookies = {}
+    assert (
+        api.get(url, follow_redirects=False)
+        .headers["location"]
+        .endswith("error=expired")
+    )
+    assert ref.get().get("phase") == "authorize"
+    api.cookies = cookies
+    ref.update({"expires_at": datetime.now(UTC) - timedelta(seconds=1)})
+    assert (
+        api.get(url, follow_redirects=False)
+        .headers["location"]
+        .endswith("error=expired")
+    )
+    assert api.get(path + "/pending", headers=headers).status_code == 400
+
+
+def test_disconnect_during_validation(api: TestClient) -> None:
+    from unittest.mock import patch
+
+    from publish.integrations.facebook.mock import MockFacebook
+
+    headers = register()
+    path = connect(api, headers)
+    authorize(api, headers, path)
+    page = api.post(
+        path + "/facebook/confirm", headers=headers, json={"page_ids": ["1"]}
+    ).json()[0]
+    url = path + "/" + page["id"]
+
+    def remove(*args: object) -> None:
+        assert api.delete(url, headers=headers).status_code == 200
+
+    with patch.object(MockFacebook, "validate", side_effect=remove):
+        assert api.post(url + "/validate", headers=headers).status_code == 409
+    assert api.get(path, headers=headers).json()["accounts"] == []

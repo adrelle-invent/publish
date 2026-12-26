@@ -101,3 +101,20 @@ def test_discover_pages() -> None:
         adapter.validate("1", "page")
         with pytest.raises(ProviderError, match="revoked"):
             adapter.validate("2", "page")
+
+
+def test_live_facebook_requires_live_firebase() -> None:
+    from fastapi.testclient import TestClient
+    from pydantic import SecretStr
+
+    from publish.main import create_app
+
+    live = config()
+    live.FACEBOOK_MODE = "live"
+    live.FIREBASE_PROJECT_ID = ""
+    live.SOCIAL_CREDENTIAL_ENCRYPTION_KEY = SecretStr("ab" * 32)
+    with (
+        pytest.raises(ValueError, match="live Firebase project"),
+        TestClient(create_app(live)),
+    ):
+        pass
