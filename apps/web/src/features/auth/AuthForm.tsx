@@ -8,6 +8,7 @@ import {
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
 } from 'firebase/auth'
+import { GoogleButton } from './GoogleButton'
 import { Brand } from '../../Brand'
 import { auth } from '../../lib/firebase'
 
@@ -29,6 +30,7 @@ export function AuthForm({ mode }: { mode: keyof typeof labels }) {
   const reset = mode === 'reset'
   const login = mode === 'login'
   const [title, description, submit] = labels[mode]
+  const [googleBusy, setGoogleBusy] = useState(false)
   const [sent, setSent] = useState(false)
   const [error, setError] = useState('')
   const schema = z.object({
@@ -48,6 +50,7 @@ export function AuthForm({ mode }: { mode: keyof typeof labels }) {
     formState: { errors, isSubmitting },
   } = useForm({ resolver: zodResolver(schema) })
   const onSubmit = handleSubmit(async ({ email, password }) => {
+    if (googleBusy) return
     setError('')
     if (!auth) return setError('Authentication is not configured.')
     try {
@@ -90,6 +93,21 @@ export function AuthForm({ mode }: { mode: keyof typeof labels }) {
               {description}
             </p>
           </header>
+          {!reset && (
+            <>
+              <GoogleButton
+                busy={googleBusy}
+                disabled={isSubmitting}
+                onBusy={setGoogleBusy}
+                onError={setError}
+              />
+              <div className="flex items-center gap-3 text-sm text-neutral-foreground">
+                <span className="h-px flex-1 bg-border" />
+                or use email
+                <span className="h-px flex-1 bg-border" />
+              </div>
+            </>
+          )}
           {sent ? (
             <p role="status">
               If an account exists, a reset link has been sent. Check your
@@ -154,7 +172,7 @@ export function AuthForm({ mode }: { mode: keyof typeof labels }) {
               )}
               <button
                 className="button button-primary button-lg"
-                disabled={isSubmitting}
+                disabled={isSubmitting || googleBusy}
               >
                 {isSubmitting ? 'Please wait…' : submit}
               </button>
