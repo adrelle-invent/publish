@@ -10,6 +10,8 @@ from uuid import UUID
 from psycopg import Connection, Error
 from psycopg.types.json import Jsonb
 
+from .telemetry import counter, histogram
+
 Connect = Callable[[], Connection[dict]]
 
 
@@ -111,6 +113,7 @@ def settle(
         (status, result, key, number),
     ).rowcount:
         raise RuntimeError("Inactive attempt")
+    counter("retry" if delay else status).add(1)
     if delay:
         db.execute("INSERT INTO atlas.outbox VALUES (%s,%s)", (key, row["retry_at"]))
     db.execute(
@@ -122,7 +125,7 @@ def settle(
 
 def recover(connect: Connect) -> int:
     with connect() as db:
-        rows = db.execute("""SELECT id,attempt_count,effect_started FROM atlas.jobs WHERE status='running'
+        rows = db.execute("""SELECT id,attempt_count,effect_started,extract(epoch from now()-lease_until) AS lag FROM atlas.jobs WHERE status='running'
             AND lease_until<=now() ORDER BY lease_until LIMIT 50 FOR UPDATE SKIP LOCKED""").fetchall()
         for row in rows:
             key, n = row["id"], row["attempt_count"]
@@ -130,6 +133,7 @@ def recover(connect: Connect) -> int:
                 "INSERT INTO atlas.events(job_id,event,attempt) VALUES (%s,'job.expired',%s)",
                 (key, n),
             )
+            histogram("recovery").record(float(row["lag"]) * 1000)
             uncertain = row["effect_started"]
             settle(
                 db,

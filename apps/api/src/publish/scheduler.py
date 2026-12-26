@@ -10,11 +10,13 @@ from psycopg import Error
 from publish.atlas import Atlas
 from publish.atlas.broker import celery_app, send
 from publish.atlas.recovery import recover
+from publish.atlas.telemetry import setup
 from publish.config import Settings
 from publish.core.database import connect_atlas
 
 
 def main() -> None:
+    setup("scheduler")
     stop = Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: stop.set())

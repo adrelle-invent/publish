@@ -11,12 +11,26 @@ x-backend: &backend
   env_file: ../apps/api/.env
   environment:
     PG_HOST: postgres
+    OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
     FIREBASE_EMULATOR_HOST: ${FIREBASE_EMULATOR_HOST:-}
     REDIS_HOST: redis
     PG_PORT: "5432"
     REDIS_PORT: "6379"
   volumes: ["../apps/api/src:/app/src:ro"]
 services:
+  lgtm:
+    profiles: [observability]
+    environment:
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_PLUGINS_PREINSTALL_SYNC: ""
+      ENABLE_LOGS_GRAFANA: "true"
+    image: grafana/otel-lgtm@sha256:9fe7517699e00adb1573b52f5c6217813b1360090629e1f115e2d9f5721a53a2
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3300}:3000"]
+    volumes:
+      - ./observability/provider.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/atlas.yaml:ro
+      - ./observability/atlas.json:/atlas/atlas.json:ro
+
   postgres:
     image: postgres:18-alpine
     environment:
@@ -54,6 +68,7 @@ services:
     healthcheck:
       <<: *health
       interval: 20s
+      timeout: 15s
       test: ["CMD-SHELL", "celery -A publish.worker:app inspect ping -d celery@$$HOSTNAME --timeout=2 | grep -q pong"]
 
   projector:

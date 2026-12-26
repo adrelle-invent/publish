@@ -5,6 +5,7 @@ from fastapi import FastAPI
 
 from publish.accounts.flow import router as flow_router
 from publish.accounts.router import router as accounts_router
+from publish.atlas.telemetry import setup
 from publish.config import Settings
 from publish.core.database import create_database
 from publish.core.health import router
@@ -23,6 +24,7 @@ from publish.workspaces.router import router as workspace_router
 def create_app(settings: Settings) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        setup("api")
         configure_logging(settings.APP_DEBUG)
         async with AsyncExitStack() as stack:
             app.state.database = create_database(settings)

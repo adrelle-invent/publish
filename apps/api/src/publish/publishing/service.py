@@ -5,6 +5,7 @@ from cryptography.fernet import InvalidToken
 from google.cloud.firestore_v1 import DocumentReference
 
 from publish.accounts.flow import Connections
+from publish.atlas.telemetry import span
 from publish.integrations.base import Message, ProviderError, UnknownOutcome
 from publish.media.service import download
 from publish.publishing.models import Publication
@@ -41,9 +42,10 @@ def deliver(
     root.collection("publications").document(item.id).update(
         {"status": "publishing", "updated_at": datetime.now(UTC)}, timeout=5
     )
-    item.external_post_id = config.provider.publish(
-        account["provider_account_id"], token, message
-    )
+    with span("provider", provider="facebook"):
+        item.external_post_id = config.provider.publish(
+            account["provider_account_id"], token, message
+        )
     item.published_at = datetime.now(UTC)
     item.status = "published"
 

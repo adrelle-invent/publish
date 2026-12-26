@@ -11,6 +11,7 @@ from psycopg.types.json import Jsonb
 from pydantic import AwareDatetime, BaseModel, Field
 
 from .recovery import heartbeat, settle
+from .telemetry import counter, histogram, parent, span
 
 log = logging.getLogger(__name__)
 DB = Connection[dict]
@@ -32,6 +33,7 @@ class Result(BaseModel):
 
 
 class Job(Submission):
+    traceparent: str | None = Field(None, exclude=True)
     generation: int
     retry_at: datetime | None = None
     status: Literal[
@@ -87,8 +89,8 @@ class Atlas:
             self.tasks[s.task][0].model_validate(s.payload).model_dump(mode="json")
         )
         row = db.execute(
-            """INSERT INTO atlas.jobs(id,task,payload,idempotency_key,scheduled_at,original_schedule)
-            VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT (idempotency_key) DO NOTHING RETURNING *""",
+            """INSERT INTO atlas.jobs(id,task,payload,idempotency_key,scheduled_at,original_schedule,traceparent)
+            VALUES (%s,%s,%s,%s,%s,%s,%s) ON CONFLICT (idempotency_key) DO NOTHING RETURNING *""",
             (
                 s.id,
                 s.task,
@@ -96,9 +98,11 @@ class Atlas:
                 s.idempotency_key,
                 s.scheduled_at,
                 s.scheduled_at,
+                parent(),
             ),
         ).fetchone()
         if row:
+            counter("submitted").add(1)
             event(db, s.id, "submitted")
             db.execute(
                 "INSERT INTO atlas.outbox VALUES (%s,coalesce(%s,now()+interval '10 seconds'))",
@@ -181,7 +185,9 @@ class Atlas:
 
     def enqueue(self, key: UUID, generation: int = 0) -> bool:
         try:
-            self.dispatch(key)
+            job = self.get_job(key)
+            with span("dispatch", job.traceparent if job else None, job_id=str(key)):
+                self.dispatch(key)
         except Exception:  # noqa: BLE001 - isolate adapter failures without exposing secrets
             log.warning("Dispatch unconfirmed for %s", key)
             return False
@@ -220,6 +226,7 @@ class Atlas:
                 (key,),
             ).fetchone()
             if not row:
+                counter("duplicate").add(1)
                 return None
             job = Job.model_validate(row)
             db.execute("DELETE FROM atlas.outbox WHERE job_id=%s", (key,))
@@ -233,8 +240,31 @@ class Atlas:
         try:
             schema, handler = self.tasks[job.task]
             schema.model_validate(job.payload)
-            with heartbeat(self.connect, key, number):
+            if job.started_at:
+                histogram("queue").record(
+                    max(
+                        0,
+                        (
+                            job.started_at - (job.scheduled_at or job.created_at)
+                        ).total_seconds()
+                        * 1000,
+                    )
+                )
+                if job.scheduled_at and number == 1:
+                    histogram("schedule").record(
+                        max(
+                            0,
+                            (job.started_at - job.scheduled_at).total_seconds() * 1000,
+                        )
+                    )
+            with (
+                heartbeat(self.connect, key, number),
+                span(
+                    "execution", job.traceparent, job_id=str(key), attempt=number
+                ) as current,
+            ):
                 result = handler(job)
+                current.set_attribute("outcome", result.status)
         except Exception:  # noqa: BLE001 - isolate adapter failures without exposing secrets
             log.error("Task outcome unconfirmed for %s", key)
             result = Result(status="unknown")

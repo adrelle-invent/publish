@@ -6,6 +6,8 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
+from publish.atlas.telemetry import span
+
 log = structlog.get_logger()
 
 
@@ -29,7 +31,12 @@ class RequestLogging(BaseHTTPMiddleware):
         request_id = uuid4().hex
         request.state.request_id = request_id
         try:
-            response = await call_next(request)
+            with span("http", request_id=request_id, method=request.method) as current:
+                response = await call_next(request)
+                current.set_attribute(
+                    "route", getattr(request.scope.get("route"), "path", "unmatched")
+                )
+                current.set_attribute("status", response.status_code)
         except Exception as error:  # noqa: BLE001 - redact unexpected errors at the HTTP boundary
             log.error(
                 "http.request.failed",

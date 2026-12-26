@@ -6,12 +6,14 @@ from threading import Event
 from psycopg import Error
 
 from publish.atlas.delivery import deliver_one
+from publish.atlas.telemetry import setup
 from publish.config import Settings
 from publish.publishing.tasks import build_atlas, project
 from publish.resources import resources
 
 
 def main():
+    setup("projector")
     stop = Event()
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: stop.set())

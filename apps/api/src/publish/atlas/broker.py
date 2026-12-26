@@ -2,6 +2,8 @@ from uuid import UUID
 
 from celery import Celery
 
+from .telemetry import parent
+
 
 def celery_app(url: str) -> Celery:
     app = Celery("atlas", broker=url)
@@ -24,4 +26,10 @@ def celery_app(url: str) -> Celery:
 
 
 def send(app: Celery, key: UUID) -> None:
-    app.send_task("atlas.execute", args=[str(key)], retry=False, ignore_result=True)
+    app.send_task(
+        "atlas.execute",
+        args=[str(key)],
+        headers={"traceparent": parent()},
+        retry=False,
+        ignore_result=True,
+    )
