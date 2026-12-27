@@ -1,6 +1,5 @@
-import { Link } from 'react-router'
 import { Brand } from '../../Brand'
-import { columns, legal, pathFor, socials } from './content'
+import { columns, legal, socials } from './content'
 import { Network } from './Network'
 const year = new Date().getFullYear()
 const linkStyle =
@@ -11,7 +10,7 @@ export function Footer() {
       <div className="site-width">
         <div className="grid gap-10 py-12 lg:grid-cols-2 lg:py-16">
           <div>
-            <Brand />
+            <Brand placeholder />
             <p className="mt-5 max-w-sm leading-6">
               Engineered for reliability. Designed for scale. Built to evolve.
             </p>
@@ -21,13 +20,13 @@ export function Footer() {
             >
               {socials.map((name) => (
                 <li key={name}>
-                  <Link
-                    to={pathFor(name)}
+                  <a
+                    href="#"
                     aria-label={name}
                     className="button button-icon hover:text-primary!"
                   >
                     <Network name={name} mono size={20} />
-                  </Link>
+                  </a>
                 </li>
               ))}
             </ul>
@@ -41,9 +40,9 @@ export function Footer() {
                 <ul className="mt-4 space-y-3">
                   {items.map((item) => (
                     <li key={item}>
-                      <Link className={linkStyle} to={pathFor(item)}>
+                      <a className={linkStyle} href="#">
                         {item}
-                      </Link>
+                      </a>
                     </li>
                   ))}
                 </ul>
@@ -56,9 +55,9 @@ export function Footer() {
           <ul className="flex flex-wrap gap-x-5 gap-y-3">
             {legal.map((item) => (
               <li key={item}>
-                <Link to={pathFor(item)} className={linkStyle + ' underline'}>
+                <a href="#" className={linkStyle + ' underline'}>
                   {item}
-                </Link>
+                </a>
               </li>
             ))}
           </ul>

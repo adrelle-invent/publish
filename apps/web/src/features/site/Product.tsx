@@ -110,8 +110,8 @@ export function Integrations() {
         Your social <em className="site-serif">channels.</em>
       </h1>
       <p className="my-6 max-w-xl leading-7 text-neutral-foreground">
-        Connect Facebook Pages in Publish. Explore other channels with sample
-        posts in the demo.
+        Explore each channel with sample posts in the demo. The personal app
+        also supports publishing to Facebook Pages.
       </p>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {networks.map((name, i) => (
@@ -130,9 +130,9 @@ export function Integrations() {
             <p className="text-neutral-foreground">{uses[i]}</p>
             <Link
               className="mt-auto flex items-center gap-2 text-sm font-semibold text-primary"
-              to={name === 'Facebook' ? '/accounts' : '/demo?channel=' + name}
+              to={'/demo?channel=' + name}
             >
-              {name === 'Facebook' ? 'Manage accounts' : 'Try in demo'}{' '}
+              Try in demo
               <ArrowRight size={16} />
             </Link>
           </article>

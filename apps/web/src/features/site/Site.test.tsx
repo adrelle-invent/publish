@@ -10,7 +10,7 @@ import {
 import { MemoryRouter } from 'react-router'
 import { Brand } from '../../Brand'
 import Site from './Site'
-import { pages, pathFor } from './links'
+import { pages } from './links'
 
 afterEach(() => {
   cleanup()
@@ -24,14 +24,23 @@ function visit(path: string) {
     </MemoryRouter>,
   )
 }
-it('gives the footer working product, resource, social and legal destinations', () => {
+it('uses placeholder links throughout the portfolio footer', () => {
   visit('/')
-  const footer = within(screen.getByRole('contentinfo'))
-  for (const name of pages)
-    expect(footer.getByRole('link', { name }).getAttribute('href')).toBe(
-      pathFor(name),
-    )
-  fireEvent.click(footer.getByText('Pricing'))
+  const links = within(screen.getByRole('contentinfo')).getAllByRole('link')
+  expect(links).toHaveLength(pages.length + 1)
+  for (const link of links) expect(link.getAttribute('href')).toBe('#')
+})
+it('leads visitors to sample data and the engineering walkthrough', () => {
+  visit('/')
+  expect(screen.getByText('Sample reach')).toBeTruthy()
+  expect(screen.getByText('Explore demo').getAttribute('href')).toBe('/demo')
+  expect(
+    screen.getByRole('link', { name: 'Engineering' })?.getAttribute('href'),
+  ).toBe('/home#engineering')
+  expect(document.querySelector('a[href="/register"]')).toBeNull()
+})
+it('keeps the sample pricing toggle functional on its direct route', () => {
+  visit('/pricing')
   fireEvent.click(screen.getByText(/Yearly/))
   expect(screen.getByText('$144')).toBeTruthy()
 })

@@ -43,8 +43,8 @@ export function Demo() {
             Try a sample post. Nothing is published or saved after you leave.
           </p>
         </div>
-        <Link to="/register" className="button button-primary">
-          Create your account
+        <Link to="/home#engineering" className="button button-outline">
+          How it works
         </Link>
       </div>
       <section className="card p-5">

@@ -91,7 +91,7 @@ export function Preview() {
       </div>
       <div className="float-tile reach-tag">
         <div className="text-[.88em] font-medium text-neutral-foreground">
-          Total reach
+          Sample reach
         </div>
         <div className="flex items-center justify-between gap-3">
           <strong className="text-[1.85em] font-semibold tracking-tight">
