@@ -5,7 +5,6 @@ import {
   CalendarDays,
   FilePenLine,
   Link2,
-  Plus,
 } from 'lucide-react'
 import { localInput } from './schedule'
 import { useEffect, useState, useRef } from 'react'
@@ -179,9 +178,6 @@ export function Posts(props: Context) {
     <section className="grid gap-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-semibold">Posts</h1>
-        <Link className="button button-primary" to="/compose">
-          Create post
-        </Link>
       </header>
       <nav
         aria-label="Post filters"
@@ -573,9 +569,6 @@ export function Overview(props: Context & { name: string }) {
             {props.name}
           </h1>
         </div>
-        <Link className="button button-primary" to="/compose">
-          <Plus size={17} /> Create post
-        </Link>
       </header>
       <div className="grid gap-4 md:grid-cols-3">
         {[

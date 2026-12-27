@@ -94,9 +94,6 @@ export function Calendar({ user, workspaceId }: Context) {
     <section className="grid gap-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-semibold">Publishing calendar</h1>
-        <Link className="button button-primary" to="/compose">
-          Create post
-        </Link>
       </header>
       <div className="card gap-4 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
