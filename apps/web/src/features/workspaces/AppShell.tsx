@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { NavLink, Link, useLocation } from 'react-router'
-import { signOut, type User } from 'firebase/auth'
+import type { User } from 'firebase/auth'
 import {
   CalendarDays,
   ChevronRight,
@@ -9,13 +9,12 @@ import {
   LayoutDashboard,
   Library,
   Link2,
-  LogOut,
   Menu,
   PanelLeft,
   PenLine,
   X,
 } from 'lucide-react'
-import { auth } from '../../lib/firebase'
+import { AccountMenu } from './AccountMenu'
 import { Brand } from '../../Brand'
 import { RenameWorkspace, type Workspace } from './RenameWorkspace'
 
@@ -44,7 +43,6 @@ function Navigation({
   close,
   compact = false,
 }: Identity & { close?: () => void; compact?: boolean }) {
-  const [failed, setFailed] = useState(false)
   return (
     <>
       <nav
@@ -85,55 +83,12 @@ function Navigation({
         ))}
       </nav>
 
-      <div
-        className={`sidebar-footer flex items-center gap-2 ${compact ? 'flex-col px-2' : 'px-4'}`}
-      >
-        <button
-          type="button"
-          className="flex min-w-0 flex-1 items-center gap-2 text-left enabled:cursor-pointer enabled:hover:text-primary"
-          disabled={!workspace}
-          title="Rename workspace"
-          aria-label="Rename workspace"
-          onClick={() => {
-            close?.()
-            document
-              .querySelector<HTMLDialogElement>('#rename-workspace')
-              ?.showModal()
-          }}
-        >
-          <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-semibold uppercase text-primary">
-            {(user.email || 'A').charAt(0)}
-          </span>
-          {!compact && (
-            <span className="min-w-0">
-              <span
-                className="block truncate text-sm font-medium"
-                title={user.email ?? undefined}
-              >
-                {user.email}
-              </span>
-              <span className="block truncate text-xs text-neutral-foreground">
-                {workspace?.name || 'Workspace'}
-              </span>
-            </span>
-          )}
-        </button>
-        <button
-          className="button button-ghost button-icon shrink-0 text-neutral-foreground hover:text-foreground"
-          aria-label="Sign out"
-          title="Sign out"
-          onClick={() => {
-            if (auth) void signOut(auth).catch(() => setFailed(true))
-          }}
-        >
-          <LogOut size={17} />
-        </button>
-      </div>
-      {failed && (
-        <p role="alert" className="p-2 text-xs text-danger">
-          Sign out failed. Try again.
-        </p>
-      )}
+      <AccountMenu
+        user={user}
+        workspace={workspace?.name}
+        compact={compact}
+        close={close}
+      />
     </>
   )
 }
