@@ -1,3 +1,6 @@
+import { CaptionEditor } from '../posts/CaptionEditor'
+import { ChannelPreview } from '../posts/ChannelPreview'
+import { measure, type Channel } from '../posts/channelLimits'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { CalendarDays, Check, RotateCcw, TrendingUp } from 'lucide-react'
@@ -5,16 +8,21 @@ import { examples, networks } from './content'
 import { Network } from './Network'
 
 const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-const initial = examples.map((entry, i) => ({ ...entry, day: [1, 2, 4, 6][i] }))
-export function Demo() {
-  const [posts, setPosts] = useState(initial)
-  const [selected, setSelected] = useState(0)
-  const [params] = useSearchParams()
-  const [draft, setDraft] = useState(() => ({
-    ...initial[0],
-    channel:
-      networks.find((n) => n === params.get('channel')) ?? initial[0].channel,
+function initialPosts(channel: string | null) {
+  const requested = networks.find((name) => name === channel)
+  return examples.map((entry, i) => ({
+    ...entry,
+    day: [1, 2, 4, 6][i],
+    channel: (i === 0 && requested ? requested : entry.channel) as Channel,
   }))
+}
+export function Demo() {
+  const [params] = useSearchParams()
+  const requested = params.get('channel')
+  const [posts, setPosts] = useState(() => initialPosts(requested))
+  const [selected, setSelected] = useState(0)
+  const [draft, setDraft] = useState(posts[0])
+  const { count, limit } = measure(draft.channel, draft.caption, '')
   const [notice, setNotice] = useState('')
   function choose(index: number) {
     setSelected(index)
@@ -22,6 +30,7 @@ export function Demo() {
     setNotice('')
   }
   function save() {
+    if (count > limit || !draft.caption.trim()) return
     setPosts(posts.map((post, i) => (i === selected ? draft : post)))
     setNotice(
       'Scheduled for ' +
@@ -56,6 +65,7 @@ export function Demo() {
           <button
             className="button button-ghost"
             onClick={() => {
+              const initial = initialPosts(requested)
               setPosts(initial)
               setSelected(0)
               setDraft(initial[0])
@@ -99,9 +109,9 @@ export function Demo() {
           ))}
         </div>
       </section>
-      <div className="mt-5 grid gap-5 md:grid-cols-2">
+      <div className="mt-5 grid items-start gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <form
-          className="card gap-5 p-6"
+          className="card min-w-0 gap-5 p-4 sm:p-6"
           onSubmit={(e) => {
             e.preventDefault()
             save()
@@ -114,7 +124,7 @@ export function Demo() {
               className="form-input"
               value={draft.channel}
               onChange={(e) => {
-                setDraft({ ...draft, channel: e.target.value })
+                setDraft({ ...draft, channel: e.target.value as Channel })
                 setNotice('')
               }}
             >
@@ -123,19 +133,16 @@ export function Demo() {
               ))}
             </select>
           </label>
-          <label className="grid gap-2 text-sm font-medium">
-            Caption
-            <textarea
-              className="form-input min-h-24 resize-y"
-              required
-              maxLength={500}
-              value={draft.caption}
-              onChange={(e) => {
-                setDraft({ ...draft, caption: e.target.value })
-                setNotice('')
-              }}
-            />
-          </label>
+          <CaptionEditor
+            channel={draft.channel}
+            count={count}
+            label="Caption"
+            text={draft.caption}
+            onChange={(caption) => {
+              setDraft({ ...draft, caption })
+              setNotice('')
+            }}
+          />
           <div className="grid grid-cols-2 gap-3">
             <label className="grid min-w-0 gap-2 text-sm font-medium">
               Day
@@ -170,7 +177,7 @@ export function Demo() {
           </div>
           <button
             className="button button-primary button-lg"
-            disabled={!draft.caption.trim()}
+            disabled={!draft.caption.trim() || count > limit}
           >
             Schedule demo post
           </button>
@@ -181,24 +188,36 @@ export function Demo() {
             </p>
           )}
         </form>
-        <article className="card gap-4 p-6">
-          <h2 className="flex items-center gap-2 text-xl!">
-            <Network name={draft.channel} />
-            Post preview
-          </h2>
-          <img
-            className="h-54 w-full rounded-xl object-cover"
-            alt={draft.alt}
-            src={draft.photo}
+        <div className="min-w-0 space-y-5">
+          <ChannelPreview
+            channel={draft.channel}
+            change={(channel) => {
+              setDraft({ ...draft, channel })
+              setNotice('')
+            }}
+            text={draft.caption}
+            link=""
+            count={count}
+            name="Studio Nomad"
+            renderImage={(crop) => (
+              <img
+                src={draft.photo}
+                alt={draft.alt}
+                className={
+                  crop
+                    ? 'absolute inset-0 size-full object-cover'
+                    : 'max-h-80 w-full object-contain'
+                }
+              />
+            )}
           />
-          <p className="break-words whitespace-pre-wrap">{draft.caption}</p>
           <div className="mt-auto flex flex-wrap items-center gap-3 border-t border-border pt-4">
             <TrendingUp className="text-primary" />
             <span className="text-sm">Sample reach</span>
             <strong className="text-2xl">{draft.reach}</strong>
             <span className="text-sm text-emerald-600">+{draft.growth}</span>
           </div>
-        </article>
+        </div>
       </div>
     </div>
   )

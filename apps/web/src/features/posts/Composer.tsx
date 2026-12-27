@@ -1,3 +1,5 @@
+import { CaptionEditor } from './CaptionEditor'
+import { ImagePreview } from './ImagePreview'
 import { Loading } from '../../States'
 import { futureTime, zone } from './schedule'
 import { useEffect, useState, useRef } from 'react'
@@ -107,7 +109,7 @@ function Editor({ user, workspaceId, post }: Context & { post?: Post }) {
       : targets.accounts.filter(canPublish)
   const chosen = options.filter((a) => selected.includes(a.id))
   const [channel, setChannel] = useState<Channel>('Facebook')
-  const { count, limit } = measure(channel, text, link)
+  const { count } = measure(channel, text, link)
   const length = Array.from(text).length
   const tooLong = length > formats.Facebook.limit || link.trim().length > 2048
   const valid =
@@ -237,30 +239,13 @@ function Editor({ user, workspaceId, post }: Context & { post?: Post }) {
       </div>
       <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
         <fieldset disabled={!!busy} className="card min-w-0 gap-4 p-4 sm:p-5">
-          <div className="form-group">
-            <label className="form-label" htmlFor="message">
-              Post content
-            </label>
-            <textarea
-              id="message"
-              className="form-textarea min-h-48 resize-y text-base! leading-6!"
-              aria-describedby="caption-count"
-              placeholder="What would you like to share?"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-            />
-            <small
-              id="caption-count"
-              className={
-                count > limit
-                  ? 'text-right text-danger'
-                  : 'text-right text-neutral-foreground'
-              }
-            >
-              {channel} · {channel === 'X' ? '≈ ' : ''}
-              {count.toLocaleString('en-US')} / {limit.toLocaleString('en-US')}
-            </small>
-          </div>
+          <CaptionEditor
+            channel={channel}
+            count={count}
+            text={text}
+            onChange={setText}
+            label="Post content"
+          />
           {showLink && (
             <div className="form-group">
               <label htmlFor="link" className="form-label">
@@ -328,15 +313,28 @@ function Editor({ user, workspaceId, post }: Context & { post?: Post }) {
           )}
         </fieldset>
         <ChannelPreview
-          user={user}
-          workspaceId={workspaceId}
           channel={channel}
           count={count}
           change={setChannel}
-          page={chosen[0]?.name}
+          name={
+            (channel === 'Facebook' && chosen[0]?.name) ||
+            user.displayName ||
+            'Your profile'
+          }
           text={text}
           link={link}
-          image={image}
+          renderImage={
+            image
+              ? (crop) => (
+                  <ImagePreview
+                    user={user}
+                    workspaceId={workspaceId}
+                    image={image}
+                    crop={crop}
+                  />
+                )
+              : undefined
+          }
         />
         <fieldset disabled={!!busy} className="card min-w-0 gap-4 p-4 sm:p-5">
           <div>

@@ -100,3 +100,23 @@ it('distinguishes safe Atlas retries from uncertain external writes locally', ()
   expect(trace.queryByText('Safe to retry')).toBeNull()
   expect(fetch).not.toHaveBeenCalled()
 })
+
+it('uses Compose limits in the demo and resets to the requested channel', () => {
+  visit('/demo?channel=X')
+  const caption = screen.getByLabelText('Caption')
+  const schedule = screen.getByText('Schedule demo post') as HTMLButtonElement
+  fireEvent.change(caption, { target: { value: 'a'.repeat(281) } })
+  expect(schedule.disabled).toBe(true)
+  expect(screen.getByText(/1 over the X limit/)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'LinkedIn' }))
+  expect(schedule.disabled).toBe(false)
+  expect(screen.getByRole('article').textContent).toContain('a'.repeat(281))
+  fireEvent.click(schedule)
+  fireEvent.click(screen.getByText('Reset demo'))
+  expect((screen.getByLabelText('Channel') as HTMLSelectElement).value).toBe(
+    'X',
+  )
+  expect(
+    screen.getByRole('button', { name: 'X' }).getAttribute('aria-pressed'),
+  ).toBe('true')
+})

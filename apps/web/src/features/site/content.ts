@@ -1,3 +1,4 @@
+import type { Channel } from '../posts/channelLimits'
 import lake from '../../assets/lake.jpg'
 import sea from '../../assets/santorini.jpg'
 import coffee from '../../assets/coffee.jpg'
@@ -43,5 +44,14 @@ export const examples = [
     time: '09:00',
     channel: 'LinkedIn',
   },
-]
+] satisfies Array<{
+  photo: string
+  alt: string
+  caption: string
+  place: string
+  reach: string
+  growth: string
+  time: string
+  channel: Channel
+}>
 export * from './links'

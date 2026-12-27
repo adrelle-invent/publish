@@ -10,7 +10,7 @@ import { pages, pathFor } from './content'
 import './site.css'
 
 export default function Site({ signedIn }: { signedIn: boolean }) {
-  const { pathname: raw, hash } = useLocation()
+  const { pathname: raw, hash, search } = useLocation()
   const pathname = raw.replace(/\/+$/, '') || '/'
   const title = pages.find((name) => pathFor(name) === pathname)
   useEffect(() => {
@@ -31,7 +31,7 @@ export default function Site({ signedIn }: { signedIn: boolean }) {
       <Header key={pathname} signedIn={signedIn} />
       <main>
         {pathname === '/demo' ? (
-          <Demo />
+          <Demo key={search} />
         ) : title === 'Features' ? (
           <Features standalone />
         ) : title === 'Pricing' ? (

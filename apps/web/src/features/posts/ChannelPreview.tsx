@@ -12,9 +12,8 @@ import {
 } from 'lucide-react'
 import { Network } from '../site/Network'
 import { networks } from '../site/links'
-import { ImagePreview } from './ImagePreview'
+import type { ReactNode } from 'react'
 import { formats, type Channel } from './channelLimits'
-import type { Context } from './types'
 
 export function ChannelPreview({
   channel,
@@ -22,23 +21,19 @@ export function ChannelPreview({
   text,
   link,
   count,
-  image,
-  page,
-  user,
-  workspaceId,
-}: Context & {
+  renderImage,
+  name,
+}: {
   channel: Channel
   change: (network: Channel) => void
   text: string
   link: string
   count: number
-  image?: string | File
-  page?: string
+  renderImage?: (crop: boolean) => ReactNode
+  name: string
 }) {
   const { limit, label } = formats[channel]
   const over = count > limit
-  const name =
-    (channel === 'Facebook' && page) || user.displayName || 'Your profile'
   const video = channel === 'TikTok' || channel === 'YouTube'
   const pin = channel === 'Pinterest'
   const visual = pin || video || channel === 'Instagram'
@@ -61,9 +56,7 @@ export function ChannelPreview({
     >
       <div className="flex items-center justify-between">
         <h2 className="text-base! font-semibold">Live preview</h2>
-        <span className="text-xs text-neutral-foreground">
-          {label}
-        </span>
+        <span className="text-xs text-neutral-foreground">{label}</span>
       </div>
       <div
         role="group"
@@ -98,18 +91,11 @@ export function ChannelPreview({
           <Network name={channel} size={20} />
         </header>
         {!visual && caption}
-        {(image || visual) && (
+        {(renderImage || visual) && (
           <div
             className={`relative grid place-items-center overflow-hidden bg-card-nested text-neutral-foreground ${channel === 'TikTok' ? 'aspect-[9/16] w-44 self-center rounded-xl' : pin ? 'aspect-[2/3] w-48 self-center rounded-2xl' : channel === 'YouTube' ? 'aspect-video' : channel === 'Instagram' ? 'aspect-square max-h-80' : 'min-h-24'}`}
           >
-            {image && (
-              <ImagePreview
-                user={user}
-                workspaceId={workspaceId}
-                image={image}
-                crop={visual}
-              />
-            )}
+            {renderImage?.(visual)}
             {video ? (
               <span
                 aria-hidden="true"
@@ -118,7 +104,7 @@ export function ChannelPreview({
                 <Play size={22} />
               </span>
             ) : (
-              !image && <ImageIcon size={32} />
+              !renderImage && <ImageIcon size={32} />
             )}
           </div>
         )}
@@ -171,8 +157,10 @@ export function ChannelPreview({
             {label.toLowerCase()} for this format.
           </p>
         )}
-        {visual && !video && !image && (
-          <p className="text-neutral-foreground">Add an image to see the layout.</p>
+        {visual && !video && !renderImage && (
+          <p className="text-neutral-foreground">
+            Add an image to see the layout.
+          </p>
         )}
         {channel === 'X' && (
           <p className="text-neutral-foreground">
