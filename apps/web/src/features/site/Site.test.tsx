@@ -32,10 +32,20 @@ it('uses placeholder links throughout the portfolio footer', () => {
 })
 it('leads visitors to sample data and the engineering walkthrough', () => {
   visit('/')
+  expect(screen.queryByText(/Personal project · Full stack/i)).toBeNull()
+  expect(
+    screen
+      .getByRole('link', { name: 'View architecture' })
+      .getAttribute('href'),
+  ).toBe('/home#engineering')
+  expect(screen.getByRole('region', { name: 'System architecture' }).id).toBe(
+    'engineering',
+  )
+  expect(screen.getByText('Tech stack')).toBeTruthy()
   expect(screen.getByText('Sample reach')).toBeTruthy()
   expect(screen.getByText('Explore demo').getAttribute('href')).toBe('/demo')
   expect(
-    screen.getByRole('link', { name: 'Engineering' })?.getAttribute('href'),
+    screen.getByRole('link', { name: 'Architecture' })?.getAttribute('href'),
   ).toBe('/home#engineering')
   expect(document.querySelector('a[href="/register"]')).toBeNull()
 })

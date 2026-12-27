@@ -44,7 +44,7 @@ export function Demo() {
           </p>
         </div>
         <Link to="/home#engineering" className="button button-outline">
-          How it works
+          View architecture
         </Link>
       </div>
       <section className="card p-5">

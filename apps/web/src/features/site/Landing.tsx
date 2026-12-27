@@ -3,7 +3,6 @@ import {
   ArrowRight,
   Code2,
   CirclePlay,
-  Sparkles,
   CalendarDays,
   ChartNoAxesCombined,
   PenLine,
@@ -69,10 +68,7 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
       <section className="hero-sky overflow-hidden">
         <div className="site-width hero-grid">
           <div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-primary-border bg-primary-tint px-3.5 py-1.5 text-[13px] font-medium text-primary">
-              <Sparkles size={15} /> Personal project · Full stack
-            </span>
-            <h1 className="hero-headline mt-6">
+            <h1 className="hero-headline">
               Social media,<em className="site-serif">made simple.</em>
             </h1>
             <p className="mt-6 max-w-[29rem] text-lg leading-[1.65] text-neutral-foreground max-[850px]:mx-auto lg:text-[19px]">
@@ -91,7 +87,7 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
                 className="button button-outline button-lg px-5!"
                 to="/home#engineering"
               >
-                <Code2 size={18} /> How it works
+                <Code2 size={18} /> View architecture
               </Link>
             </div>
             <p className="mt-5 text-sm text-neutral-foreground">
@@ -121,35 +117,51 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
       <Features />
       <section
         id="engineering"
+        aria-labelledby="architecture-title"
         className="border-y border-border bg-card-nested"
       >
         <div className="site-width grid gap-10 py-16 lg:grid-cols-2 lg:gap-20 lg:py-24">
           <div>
-            <p className="mb-4 text-sm font-semibold text-primary">
-              Engineering
-            </p>
-            <h2 className="site-title">
-              What happens <em className="site-serif">after Schedule?</em>
+            <h2 id="architecture-title" className="site-title">
+              System <em className="site-serif">architecture</em>
             </h2>
             <p className="mt-5 max-w-md leading-7 text-neutral-foreground">
-              The public demo runs in your browser. In my personal setup, a
-              separate worker handles scheduled posts so I can close the tab and
-              get on with my day.
+              The public demo runs in your browser. In the full app, scheduling
+              runs on the server so posts can go out even after I close the tab.
             </p>
+            <h3 className="mt-8 text-base! font-semibold">Tech stack</h3>
+            <dl className="mt-3 grid gap-3 text-sm">
+              {[
+                ['Frontend', 'React, TypeScript, Vite'],
+                ['API', 'Python, FastAPI, Firebase Auth'],
+                ['Storage', 'Firestore, PostgreSQL'],
+                ['Background jobs', 'Celery, Redis'],
+                ['Deployment', 'Docker Compose, Firebase Hosting (web)'],
+              ].map(([layer, tools]) => (
+                <div key={layer} className="grid gap-1 sm:grid-cols-[9rem_1fr]">
+                  <dt className="font-medium">{layer}</dt>
+                  <dd className="text-neutral-foreground">{tools}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
           <ol className="divide-y divide-border">
             {[
               [
-                'Draft and preview',
+                'Preview a draft',
                 'React renders the same draft in seven formats. Switching channels updates the layout and character count without changing the original text.',
               ],
               [
-                'Save and schedule',
-                'FastAPI verifies the Firebase sign-in and checks ownership before saving a draft in Firestore. PostgreSQL tracks scheduled jobs.',
+                'Schedule one job per Page',
+                'FastAPI verifies the Firebase sign-in and checks ownership before saving a draft in Firestore. The API confirms scheduling only after PostgreSQL records a job for every selected Facebook Page.',
               ],
               [
-                'Publish and track',
-                'Celery workers pick up jobs through Redis. Each Facebook Page gets its own result, so I can see which posts need attention.',
+                'Dispatch and recover',
+                'The scheduler sends due jobs through Redis to Celery workers. If Redis goes offline, the scheduler sends unclaimed jobs again after recovery.',
+              ],
+              [
+                'Avoid duplicate posts',
+                'If Facebook times out, the post may already be live. The app flags that Page for review so I can verify the result before trying again.',
               ],
             ].map(([title, body], index) => (
               <li key={title} className="flex gap-5 py-6 first:pt-0 last:pb-0">
