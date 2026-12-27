@@ -31,11 +31,14 @@ If the Google popup succeeds but the workspace cannot open, verify that the API 
 
 The repository root contains the Hosting config in `firebase.json`. The `publish` target in `.firebaserc` maps to `adrelle-publish` in project `porfolio-website-fa94b`. Keep the emulator configuration in `infra/firebase/firebase.json` separate.
 
-From the repository root, use an authenticated Firebase CLI account with Hosting deploy permissions. Build with the public web settings in `apps/web/.env`.
+Use Node.js 26.15.1 to match the web Dockerfile. Configure the public Firebase web settings in `apps/web/.env` as described above. Keep the Admin JSON outside the repository at `~/.config/publish/firebase-admin.json`, or set `GOOGLE_APPLICATION_CREDENTIALS` to its absolute path.
+
+Run the [deployment script](../../scripts/deploy-firebase.sh) from the repository root to release the current workspace, including uncommitted changes, to [adrelle-publish.web.app](https://adrelle-publish.web.app).
 
 ```sh
-(cd apps/web && npm run lint && npm run typecheck && npm test && npm run build) &&
-  npx --yes firebase-tools@16.0.1 deploy --only hosting:publish --project porfolio-website-fa94b
+./scripts/deploy-firebase.sh
 ```
+
+Use `./scripts/deploy-firebase.sh --dry-run` to install locked dependencies, lint, run tests, type-check and build without Admin credentials or an upload.
 
 Only `apps/web/dist` is uploaded. The production site serves the public pages and interactive demo. The local Vite proxy does not run on Hosting. Signed-in screens require a deployed API and a matching `/api/**` rewrite ahead of the client route fallback. Verify the site's hostname in Firebase Authentication before enabling live sign-in.
