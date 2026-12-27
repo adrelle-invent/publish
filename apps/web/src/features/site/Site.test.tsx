@@ -82,3 +82,21 @@ it('keeps the home link accessible in both wordmark sizes', () => {
     view.unmount()
   }
 })
+
+it('distinguishes safe Atlas retries from uncertain external writes locally', () => {
+  const fetch = vi.fn()
+  vi.stubGlobal('fetch', fetch)
+  visit('/')
+  expect(screen.getByRole('link', { name: 'Atlas' }).getAttribute('href')).toBe(
+    '/home#atlas',
+  )
+  const trace = within(screen.getByRole('region', { name: 'Atlas job engine' }))
+  expect(trace.getByText('Confirmed delivery')).toBeTruthy()
+  fireEvent.click(trace.getByText('Worker crash'))
+  expect(trace.getByText('Safe to retry')).toBeTruthy()
+  fireEvent.click(trace.getByText('Lost response'))
+  expect(trace.getByText('unknown')).toBeTruthy()
+  expect(trace.getByText('Manual review required')).toBeTruthy()
+  expect(trace.queryByText('Safe to retry')).toBeNull()
+  expect(fetch).not.toHaveBeenCalled()
+})

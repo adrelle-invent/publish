@@ -1,3 +1,4 @@
+import { Atlas } from './Atlas'
 import { Link } from 'react-router'
 import {
   ArrowRight,
@@ -135,7 +136,7 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
                 ['Frontend', 'React, TypeScript, Vite'],
                 ['API', 'Python, FastAPI, Firebase Auth'],
                 ['Storage', 'Firestore, PostgreSQL'],
-                ['Background jobs', 'Celery, Redis'],
+                ['Background jobs', 'Atlas, Celery, Redis'],
                 ['Deployment', 'Docker Compose, Firebase Hosting (web)'],
               ].map(([layer, tools]) => (
                 <div key={layer} className="grid gap-1 sm:grid-cols-[9rem_1fr]">
@@ -144,6 +145,12 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
                 </div>
               ))}
             </dl>
+            <Link
+              className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-primary hover:underline"
+              to="/home#atlas"
+            >
+              Explore Atlas <ArrowRight size={16} />
+            </Link>
           </div>
           <ol className="divide-y divide-border">
             {[
@@ -156,12 +163,8 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
                 'FastAPI verifies the Firebase sign-in and checks ownership before saving a draft in Firestore. The API confirms scheduling only after PostgreSQL records a job for every selected Facebook Page.',
               ],
               [
-                'Dispatch and recover',
-                'The scheduler sends due jobs through Redis to Celery workers. If Redis goes offline, the scheduler sends unclaimed jobs again after recovery.',
-              ],
-              [
-                'Avoid duplicate posts',
-                'If Facebook times out, the post may already be live. The app flags that Page for review so I can verify the result before trying again.',
+                'Run jobs with Atlas',
+                'Atlas tracks delivery attempts and stores a result for each Page. A background projector updates Firestore so the app can show partial success when only some Pages receive the post.',
               ],
             ].map(([title, body], index) => (
               <li key={title} className="flex gap-5 py-6 first:pt-0 last:pb-0">
@@ -179,6 +182,7 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
           </ol>
         </div>
       </section>
+      <Atlas />
       <section id="about" className="site-width py-18 text-center">
         <h2 className="site-title">
           About the <em className="site-serif">project.</em>

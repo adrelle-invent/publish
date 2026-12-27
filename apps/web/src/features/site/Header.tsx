@@ -46,6 +46,7 @@ export function Header({ signedIn }: { signedIn: boolean }) {
             ['/features', 'Features'],
             ['/integrations', 'Integrations'],
             ['/home#engineering', 'Architecture'],
+            ['/home#atlas', 'Atlas'],
             ['/home#about', 'About'],
           ].map(([to, label]) => (
             <Link className="hover:text-primary" to={to} key={to}>
