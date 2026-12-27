@@ -12,7 +12,9 @@ import { onAuthStateChanged, type User } from 'firebase/auth'
 import { auth } from './lib/firebase'
 import { pages, pathFor } from './features/site/links'
 import Status from './Status'
-import { WorkspaceApp } from './features/workspaces/Workspace'
+const WorkspaceApp = lazy(async () => ({
+  default: (await import('./features/workspaces/Workspace')).WorkspaceApp,
+}))
 const Site = lazy(() => import('./features/site/Site'))
 
 const AuthForm = lazy(async () => ({
@@ -48,7 +50,16 @@ function Session() {
         {['/login', '/register', '/forgot-password'].map((path) => (
           <Route key={path} path={path} element={<Navigate replace to="/" />} />
         ))}
-        <Route path="*" element={<WorkspaceApp key={user.uid} user={user} />} />
+        <Route
+          path="*"
+          element={
+            <Suspense
+              fallback={<Loading page label="Opening your workspace…" />}
+            >
+              <WorkspaceApp key={user.uid} user={user} />
+            </Suspense>
+          }
+        />
       </Routes>
     )
   return (

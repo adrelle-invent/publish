@@ -1,104 +1,38 @@
 import {
   CalendarDays,
-  ChevronDown,
   CircleHelp,
   History as HistoryIcon,
   LayoutDashboard,
   Library,
   Link2,
-  LogOut,
   PenLine,
   Settings2,
 } from 'lucide-react'
 import { Calendar } from '../posts/Calendar'
 import { Composer } from '../posts/Composer'
 import { Posts, Results, History, Overview } from '../posts/Posts'
-import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Navigate, Route, Routes } from 'react-router'
-import { signOut, type User } from 'firebase/auth'
+import { useEffect, useState } from 'react'
+import {
+  Link,
+  NavLink,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+} from 'react-router'
+import type { User } from 'firebase/auth'
 import { Brand } from '../../Brand'
 import { Accounts } from '../accounts/Accounts'
 import { api, ApiError } from '../../lib/api'
-import { auth } from '../../lib/firebase'
-
-type Workspace = { id: string; name: string }
-
-function Settings({
-  workspace,
-  user,
-  onSave,
-}: {
-  workspace: Workspace
-  user: User
-  onSave: (workspace: Workspace) => void
-}) {
-  const [name, setName] = useState(workspace.name)
-  const [message, setMessage] = useState('')
-  const [saving, setSaving] = useState(false)
-  const pending = useRef<AbortController | null>(null)
-  useEffect(() => () => pending.current?.abort(), [])
-  return (
-    <form
-      className="card gap-6 p-6"
-      onSubmit={async (e) => {
-        e.preventDefault()
-        if (!name.trim()) return
-        setSaving(true)
-        const controller = new AbortController()
-        pending.current = controller
-        setMessage('')
-        try {
-          const updated = await api<Workspace>(
-            user,
-            'workspaces/' + workspace.id,
-            controller.signal,
-            'PATCH',
-            { name: name.trim() },
-          )
-          onSave(updated)
-          setName(updated.name)
-          setMessage('Workspace name saved.')
-        } catch {
-          setMessage('Unable to save your workspace name. Try again.')
-        } finally {
-          setSaving(false)
-        }
-      }}
-    >
-      <h1 className="text-2xl font-semibold">Workspace settings</h1>
-      <div className="form-group">
-        <label htmlFor="workspace" className="form-label">
-          Workspace name
-        </label>
-        <input
-          id="workspace"
-          className="form-input form-input-lg"
-          value={name}
-          disabled={saving}
-          maxLength={80}
-          required
-          onChange={(e) => {
-            setName(e.target.value)
-            setMessage('')
-          }}
-        />
-      </div>
-      <div className="flex flex-wrap items-center gap-4">
-        <button
-          className="button button-primary"
-          disabled={saving || !name.trim() || name.trim() === workspace.name}
-        >
-          {saving ? 'Saving…' : 'Save changes'}
-        </button>
-        <span role="status" className="text-sm">
-          {message}
-        </span>
-      </div>
-    </form>
-  )
-}
+import { AccountMenu } from './AccountMenu'
+import { Settings, type Workspace } from './Settings'
+import { Loading } from '../../States'
 
 export function WorkspaceApp({ user }: { user: User }) {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [pathname])
   const [workspace, setWorkspace] = useState<Workspace>()
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -119,12 +53,14 @@ export function WorkspaceApp({ user }: { user: User }) {
       )
       if (!signal.aborted) setWorkspace(current)
     }
-    void load().catch(cause => {
+    void load().catch((cause) => {
       if (signal.aborted) return
       if (cause instanceof ApiError && cause.status === 401) {
         setError('Your session is no longer valid. Sign out and sign in again.')
       } else if (cause instanceof ApiError && cause.status === 503) {
-        setError('The workspace service is unavailable. Please try again later.')
+        setError(
+          'The workspace service is unavailable. Please try again later.',
+        )
       } else {
         setError('Unable to open your workspace. Please try again.')
       }
@@ -179,33 +115,7 @@ export function WorkspaceApp({ user }: { user: User }) {
           <CircleHelp size={18} />
           Help center
         </Link>
-        <details className="absolute top-5 right-4 lg:relative lg:inset-auto lg:border-t lg:border-border lg:pt-4">
-          <summary className="flex cursor-pointer list-none items-center gap-2">
-            <span className="grid size-9 place-items-center rounded-full bg-primary-tint text-sm font-semibold text-primary">
-              {user.email?.slice(0, 1).toUpperCase() || 'A'}
-            </span>
-            <span className="hidden min-w-0 flex-1 truncate text-sm font-medium lg:block">
-              {user.displayName || user.email || 'Account'}
-            </span>
-            <span className="sr-only">Account menu</span>
-            <ChevronDown size={15} className="hidden lg:block" />
-          </summary>
-          <div className="card absolute right-0 z-20 mt-2 w-56 gap-3 p-4 text-sm lg:bottom-full lg:mb-2">
-            <span className="break-all">{user.email}</span>
-            <Link className="button button-outline lg:hidden!" to="/support">
-              Help center
-            </Link>
-            <button
-              className="button button-secondary"
-              onClick={() => {
-                if (auth) void signOut(auth)
-              }}
-            >
-              <LogOut size={16} />
-              Sign out
-            </button>
-          </div>
-        </details>
+        <AccountMenu user={user} workspace={workspace?.name} />
       </header>
       <main className="mx-auto w-full min-w-0 max-w-6xl px-5 py-8 sm:p-10 lg:p-12">
         {error ? (
@@ -222,7 +132,7 @@ export function WorkspaceApp({ user }: { user: User }) {
             </button>
           </section>
         ) : !workspace ? (
-          <p role="status">Opening your workspace…</p>
+          <Loading page label="Opening your workspace…" />
         ) : (
           <Routes>
             <Route
