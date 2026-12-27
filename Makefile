@@ -43,6 +43,13 @@ ps:
 build:
 	$(COMPOSE) build
 
+.PHONY: deploy deploy-dry-run
+deploy:
+	bash scripts/deploy-firebase.sh
+
+deploy-dry-run:
+	bash scripts/deploy-firebase.sh --dry-run
+
 lint:
 	$(API) ruff check src migrations ../../tests
 	$(API) ruff format --check src migrations ../../tests
