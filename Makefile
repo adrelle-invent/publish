@@ -25,6 +25,12 @@ monitor:
 up-full:
 	FIREBASE_EMULATOR_HOST=firebase $(COMPOSE) --profile firebase up -d --build --wait
 
+.PHONY: up-live
+up-live:
+	GOOGLE_APPLICATION_CREDENTIALS="$${GOOGLE_APPLICATION_CREDENTIALS:-$$HOME/.config/publish/firebase-admin.json}" \
+	docker compose --env-file .env --env-file apps/api/.env --env-file apps/web/.env \
+		-f infra/docker-compose.yml -f infra/firebase-live.yml up -d --build --wait
+
 down:
 	$(COMPOSE) --profile firebase --profile observability down
 

@@ -14,7 +14,9 @@ The login and registration screens share **Continue with Google**. Firebase hand
 
 Enable [Google as a Firebase sign-in provider](https://firebase.google.com/docs/auth/web/google-signin) and check that the hostname you use is authorized in Firebase Authentication. Firestore must be provisioned in the same project. Keep the API's [Application Default Credentials](https://firebase.google.com/docs/admin/setup) outside the repository. The credential file must be readable by the API container user (UID 10001). This configuration connects to real Firebase data and disables mock Facebook accounts.
 
-From the repository root, with GOOGLE_APPLICATION_CREDENTIALS set to the absolute path of your existing credentials file, run
+From the repository root, run `make up-live`. This starts local Docker services with live Firebase. It reads `~/.config/publish/firebase-admin.json` by default. Set `GOOGLE_APPLICATION_CREDENTIALS` in your shell to override the path. The test targets do not use this override.
+
+For the equivalent direct command, set GOOGLE_APPLICATION_CREDENTIALS to the absolute path of your existing credentials file and run
 
 ```sh
 docker compose --env-file .env --env-file apps/api/.env --env-file apps/web/.env \
