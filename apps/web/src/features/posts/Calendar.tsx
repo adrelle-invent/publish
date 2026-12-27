@@ -1,3 +1,5 @@
+import { CalendarClock } from 'lucide-react'
+import { EmptyState, Loading } from '../../States'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api, ApiError } from '../../lib/api'
@@ -182,8 +184,12 @@ export function Calendar({ user, workspaceId }: Context) {
         </button>
       </div>
       {error && <p role="alert">{error}</p>}
-      {!entries && !error && <p role="status">Loading…</p>}
-      {shown?.length === 0 && <p>No scheduled posts.</p>}
+      {!entries && !error && <Loading label="Loading calendar…" />}
+      {shown?.length === 0 && (
+        <EmptyState icon={CalendarClock} title="No scheduled posts">
+          Posts scheduled for these dates will appear here.
+        </EmptyState>
+      )}
       {shown?.map((entry) => (
         <article
           key={entry.post_id + entry.generation}

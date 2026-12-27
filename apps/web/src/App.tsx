@@ -1,3 +1,4 @@
+import { Loading } from './States'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import {
   createBrowserRouter,
@@ -33,13 +34,14 @@ function Session() {
     (pathname === '/' && !user)
   )
     return (
-      <Suspense>
+      <Suspense fallback={<Loading page label="Loading…" />}>
         <Site signedIn={!!user} />
       </Suspense>
     )
   if (!auth && !['/login', '/register', '/forgot-password'].includes(pathname))
     return <Navigate to="/login" replace />
-  if (auth && user === undefined) return <p role="status">Restoring session…</p>
+  if (auth && user === undefined)
+    return <Loading page label="Restoring session…" />
   if (user)
     return (
       <Routes>
@@ -50,7 +52,7 @@ function Session() {
       </Routes>
     )
   return (
-    <Suspense fallback={<p role="status">Loading…</p>}>
+    <Suspense fallback={<Loading page label="Loading…" />}>
       <Routes>
         <Route path="/login" element={<AuthForm key="login" mode="login" />} />
         <Route

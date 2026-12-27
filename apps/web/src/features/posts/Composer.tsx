@@ -1,3 +1,4 @@
+import { Loading } from '../../States'
 import { futureTime, zone } from './schedule'
 import { useEffect, useState, useRef } from 'react'
 import { Link, useBlocker, useNavigate, useParams } from 'react-router'
@@ -42,7 +43,7 @@ export function Composer(props: Context) {
       </p>
     )
   if (postId && post?.id !== postId)
-    return <p role="status">Loading composer…</p>
+    return <Loading label="Loading composer…" />
   if (post && post.status !== 'draft')
     return <Link to={'/posts/' + postId}>View publication results</Link>
   return <Editor {...props} key={postId} post={post} />

@@ -1,3 +1,6 @@
+import { Link2 } from 'lucide-react'
+import { Loading, EmptyState } from '../../States'
+import { Integrations } from './Integrations'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import type { User } from 'firebase/auth'
@@ -62,7 +65,7 @@ export function Accounts({ user, workspaceId, choosing }: Props) {
         setNotice(
           choosing
             ? 'This selection is unavailable. Start a new connection.'
-            : 'Could not load connected accounts. Check that Facebook is enabled.',
+            : 'Facebook Pages are unavailable. You can still create and save drafts.',
         )
     })
     return () => {
@@ -135,18 +138,14 @@ export function Accounts({ user, workspaceId, choosing }: Props) {
 
   return (
     <section className="grid gap-6" aria-busy={busy}>
-      <header className="flex flex-wrap items-center justify-between gap-4">
+      <header className="grid gap-2">
         <h1 className="text-3xl font-semibold tracking-tight">
           {choosing ? 'Choose Facebook Pages' : 'Connected accounts'}
         </h1>
-        {!choosing && listing && (
-          <button
-            className="button button-primary"
-            disabled={busy}
-            onClick={connect}
-          >
-            Connect Facebook
-          </button>
+        {!choosing && (
+          <p className="text-sm text-neutral-foreground">
+            Manage your publishing destinations and explore other channels.
+          </p>
         )}
       </header>
       {listing?.mode === 'mock' && (
@@ -155,28 +154,31 @@ export function Accounts({ user, workspaceId, choosing }: Props) {
           Nothing will be shared on Facebook.
         </p>
       )}
-      {notice && (
+      {notice && (listing || choosing) && (
         <p role="status" className="text-sm">
           {notice}
         </p>
       )}
       {!listing ? (
         !notice ? (
-          <p role="status">Loading accounts…</p>
+          <Loading label="Loading accounts…" />
         ) : choosing ? (
           <Link className="underline" to="/accounts">
             Back to accounts
           </Link>
         ) : (
-          <button
-            className="button button-outline"
-            onClick={() => {
-              setNotice('')
-              setRetry((n) => n + 1)
-            }}
-          >
-            Retry
-          </button>
+          <EmptyState icon={Link2} title="Can’t load Pages">
+            <p role="status">{notice}</p>
+            <button
+              className="button button-outline mt-4"
+              onClick={() => {
+                setNotice('')
+                setRetry((n) => n + 1)
+              }}
+            >
+              Retry
+            </button>
+          </EmptyState>
         )
       ) : choosing ? (
         <div className="card">
@@ -232,24 +234,9 @@ export function Accounts({ user, workspaceId, choosing }: Props) {
           </div>
         </div>
       ) : listing.accounts.length === 0 ? (
-        <div className="card items-center gap-3 px-5 py-14 text-center">
-          <svg
-            width="44"
-            height="44"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="var(--primary)"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            aria-hidden="true"
-          >
-            <path d="M10 13a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2" />
-          </svg>
-          <h2 className="text-xl font-semibold">No Pages connected</h2>
-          <p className="text-sm text-neutral-foreground">
-            Connect Facebook to choose the Pages you manage.
-          </p>
-        </div>
+        <EmptyState icon={Link2} title="No Pages connected">
+          Choose Facebook below to connect the Pages you manage.
+        </EmptyState>
       ) : (
         <ul className="card divide-y divide-border">
           {listing.accounts.map((account) => (
@@ -307,6 +294,9 @@ export function Accounts({ user, workspaceId, choosing }: Props) {
             </li>
           ))}
         </ul>
+      )}
+      {!choosing && (
+        <Integrations available={!!listing} busy={busy} connect={connect} />
       )}
     </section>
   )

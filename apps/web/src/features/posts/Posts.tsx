@@ -1,3 +1,5 @@
+import { Files } from 'lucide-react'
+import { EmptyState, Loading } from '../../States'
 import {
   ArrowUpRight,
   CalendarDays,
@@ -114,7 +116,7 @@ function useList<T extends { id: string }>(
     <>
       {error && <p role="alert">{error}</p>}
       {busy ? (
-        <p role="status">Loading…</p>
+        <Loading label="Loading…" />
       ) : cursor || error ? (
         <button className="button button-outline" onClick={() => void more()}>
           {error ? 'Retry' : 'Load more'}
@@ -208,11 +210,11 @@ export function Posts(props: Context) {
       </nav>
       {error && <p role="alert">{error}</p>}
       {loaded && !visible.length && (
-        <p className="card p-7">
+        <EmptyState icon={Files} title="No posts in this view">
           {hasMore
-            ? 'No matches in the posts loaded so far.'
-            : 'No posts in this view.'}
-        </p>
+            ? 'Load more posts to see older matches.'
+            : 'Try another filter or start a new post.'}
+        </EmptyState>
       )}
       {!!visible.length && (
         <ul className="card divide-y divide-border">
@@ -294,7 +296,11 @@ export function History(props: Context) {
   return (
     <section className="grid gap-5">
       <h1 className="text-3xl font-semibold">Publication history</h1>
-      {loaded && !items.length && <p>Your published posts will appear here.</p>}
+      {loaded && !items.length && (
+        <EmptyState icon={Files} title="No publications yet">
+          Your published posts will appear here.
+        </EmptyState>
+      )}
       {items.map((item) => (
         <article key={item.id} className="card gap-3 p-5">
           <Outcome item={item} />
@@ -494,7 +500,7 @@ export function Results(props: Context) {
       {error ? (
         <p role="alert">Unable to load publication results.</p>
       ) : !results ? (
-        <p role="status">Loading…</p>
+        <Loading label="Loading…" />
       ) : !results.length ? (
         <p>
           No publication recorded.{' '}
@@ -623,16 +629,14 @@ export function Overview(props: Context & { name: string }) {
         {!loaded ? (
           <div className="p-5">{footer}</div>
         ) : items.length === 0 ? (
-          <div className="grid justify-items-center gap-3 border-t border-border p-10 text-center">
-            <p className="font-semibold">Your first draft starts here</p>
-            <p className="max-w-md text-sm text-neutral-foreground">
-              Write a post or attach a photo. Connect a Facebook Page when
-              you’re ready to publish.
-            </p>
-            <Link className="button button-outline" to="/accounts">
-              Manage Pages
-            </Link>
-          </div>
+          <EmptyState icon={Files} title="Your first draft starts here">
+            Write a post now and connect a Page when you’re ready to publish.
+            <div className="mt-4">
+              <Link className="button button-outline" to="/compose">
+                Create a draft
+              </Link>
+            </div>
+          </EmptyState>
         ) : (
           items.slice(0, 5).map((post) => (
             <Link

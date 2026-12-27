@@ -47,3 +47,26 @@ it('shows a safe message for a canceled callback', async () => {
   expect(await screen.findByText('No Pages connected')).toBeTruthy()
   expect(screen.getByRole('status').textContent).toContain('canceled')
 })
+
+it('keeps channel previews available when Facebook is disabled', async () => {
+  vi.mocked(api).mockRejectedValueOnce(new Error('Unavailable'))
+  render(
+    <MemoryRouter>
+      <Accounts user={user} workspaceId="w" choosing={false} />
+    </MemoryRouter>,
+  )
+  await screen.findByText('Can’t load Pages')
+  for (const channel of [
+    'Instagram',
+    'Facebook',
+    'LinkedIn',
+    'X',
+    'TikTok',
+    'Pinterest',
+    'YouTube',
+  ]) {
+    expect(screen.getByText(channel)).toBeTruthy()
+  }
+  expect(screen.queryByText('Connect Facebook')).toBeNull()
+  expect(api).toHaveBeenCalledTimes(1)
+})
