@@ -1,12 +1,12 @@
 import { useEffect } from 'react'
-import { useLocation } from 'react-router'
+import { Navigate, useLocation } from 'react-router'
 import { Header } from './Header'
 import { Landing, Features } from './Landing'
 import { Footer } from './Footer'
 import { Demo } from './Demo'
-import { Pricing, Integrations } from './Product'
+import { Integrations } from './Product'
 import { Information } from './Information'
-import { pages, pathFor } from './content'
+import { columns, pages, pathFor } from './content'
 import './site.css'
 
 export default function Site({ signedIn }: { signedIn: boolean }) {
@@ -26,6 +26,8 @@ export default function Site({ signedIn }: { signedIn: boolean }) {
       document.title = original
     }
   }, [pathname, hash, title])
+  if (title && (title === 'Pricing' || columns.Company.includes(title)))
+    return <Navigate to="/home" replace />
   return (
     <div className="bg-card">
       <Header key={pathname} signedIn={signedIn} />
@@ -34,8 +36,6 @@ export default function Site({ signedIn }: { signedIn: boolean }) {
           <Demo key={search} />
         ) : title === 'Features' ? (
           <Features standalone />
-        ) : title === 'Pricing' ? (
-          <Pricing />
         ) : title === 'Integrations' ? (
           <Integrations />
         ) : title ? (

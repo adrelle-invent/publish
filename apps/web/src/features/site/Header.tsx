@@ -52,18 +52,8 @@ export function Header({ signedIn }: { signedIn: boolean }) {
               {label}
             </Link>
           ))}
-          {!signedIn && (
-            <Link to="/login" className="md:hidden">
-              Log in
-            </Link>
-          )}
         </nav>
         <div className="flex items-center gap-3 lg:gap-7">
-          {!signedIn && (
-            <Link className="hidden hover:text-primary md:block" to="/login">
-              Log in
-            </Link>
-          )}
           <Link
             to={signedIn ? '/' : '/demo'}
             className="button button-primary h-10! px-4!"

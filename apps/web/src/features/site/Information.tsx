@@ -89,54 +89,6 @@ const guides: Record<string, [string, string, string][]> = {
       '/compose',
     ],
   ],
-  About: [
-    [
-      'A smaller publishing routine',
-      'AD. Publish brings writing, scheduling, and review together so creators can spend more time on the stories they want to tell.',
-      '/features',
-    ],
-    [
-      'Made for people behind the Pages',
-      'From solo creators to small studios, the goal is a clear answer to one question. What are we sharing next?',
-      '/demo',
-    ],
-  ],
-  Careers: [
-    [
-      'Product designer',
-      'Sample role · Remote. Shape the drafting and calendar experience for independent creators. Applications are closed.',
-      '/about',
-    ],
-    [
-      'Customer educator',
-      'Sample role · Remote. Help creators turn their questions into practical publishing guides. Applications are closed.',
-      '/tutorials',
-    ],
-  ],
-  Contact: [
-    [
-      'Product help',
-      'Browse answers about account access, scheduling and publishing. Direct messaging is unavailable in this preview.',
-      '/support',
-    ],
-    [
-      'Business enquiries',
-      'Explore example plans and partner programs. No contact information is collected here.',
-      '/partners',
-    ],
-  ],
-  Partners: [
-    [
-      'Creator educators',
-      'Sample program for creators teaching workshops on content planning. Try the sample calendar in a class or tutorial.',
-      '/demo',
-    ],
-    [
-      'Agency studios',
-      'Preview how an agency could plan campaigns for multiple brands. Partner enrollment is not open.',
-      '/pricing',
-    ],
-  ],
   'Privacy Policy': [
     [
       'Demo content',
@@ -152,8 +104,8 @@ const guides: Record<string, [string, string, string][]> = {
   'Terms of Service': [
     [
       'Preview access',
-      'The sample plans and metrics illustrate product ideas. Exploring them does not create a subscription.',
-      '/pricing',
+      'The calendar and reach figures use sample data. Demo posts stay in your browser.',
+      '/demo',
     ],
     [
       'Publishing responsibly',
@@ -165,7 +117,7 @@ const guides: Record<string, [string, string, string][]> = {
 export function Information({ title }: { title: string }) {
   const entries = guides[title]
   const social = socials.some((n) => n === title)
-  const example = ['Careers', 'Partners', 'Blog', 'Contact'].includes(title)
+  const example = title === 'Blog'
   const legal = title === 'Terms of Service' || title === 'Privacy Policy'
   return (
     <section className="site-width py-16">

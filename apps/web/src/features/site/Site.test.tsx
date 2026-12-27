@@ -49,11 +49,14 @@ it('leads visitors to sample data and the engineering walkthrough', () => {
   ).toBe('/home#engineering')
   expect(document.querySelector('a[href="/register"]')).toBeNull()
 })
-it('keeps the sample pricing toggle functional on its direct route', () => {
-  visit('/pricing')
-  fireEvent.click(screen.getByText(/Yearly/))
-  expect(screen.getByText('$144')).toBeTruthy()
-})
+it.each(['/pricing', '/about', '/contact', '/careers', '/partners'])(
+  'returns visitors from %s to the landing page',
+  async (path) => {
+    visit(path)
+    expect(await screen.findByText('Explore demo')).toBeTruthy()
+    expect(screen.queryByText('Log in')).toBeNull()
+  },
+)
 it('keeps the interactive calendar isolated from publishing', () => {
   const fetch = vi.fn()
   vi.stubGlobal('fetch', fetch)
