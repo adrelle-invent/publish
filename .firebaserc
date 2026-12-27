@@ -1,0 +1,12 @@
+{
+  "projects": {
+    "default": "porfolio-website-fa94b"
+  },
+  "targets": {
+    "porfolio-website-fa94b": {
+      "hosting": {
+        "publish": ["adrelle-publish"]
+      }
+    }
+  }
+}

@@ -26,3 +26,16 @@ docker compose --env-file .env --env-file apps/api/.env --env-file apps/web/.env
 The override uses PROJECT_ID from the web configuration and mounts the credential file read-only in the API, worker and projector. It leaves Facebook disabled unless LIVE_FACEBOOK_MODE=live is explicitly set with the required provider configuration. For a host API, use the matching FIREBASE_PROJECT_ID, leave FIREBASE_EMULATOR_HOST empty, set FACEBOOK_MODE=disabled and provide Application Default Credentials directly.
 
 If the Google popup succeeds but the workspace cannot open, verify that the API uses the same project and has access to Firestore. Switching from demo to live authentication requires a fresh sign-in.
+
+## Firebase Hosting
+
+The repository root contains the Hosting config in `firebase.json`. The `publish` target in `.firebaserc` maps to `adrelle-publish` in project `porfolio-website-fa94b`. Keep the emulator configuration in `infra/firebase/firebase.json` separate.
+
+From the repository root, use an authenticated Firebase CLI account with Hosting deploy permissions. Build with the public web settings in `apps/web/.env`.
+
+```sh
+(cd apps/web && npm run lint && npm run typecheck && npm test && npm run build) &&
+  npx --yes firebase-tools@16.0.1 deploy --only hosting:publish --project porfolio-website-fa94b
+```
+
+Only `apps/web/dist` is uploaded. The production site serves the public pages and interactive demo. The local Vite proxy does not run on Hosting. Signed-in screens require a deployed API and a matching `/api/**` rewrite ahead of the client route fallback. Verify the site's hostname in Firebase Authentication before enabling live sign-in.

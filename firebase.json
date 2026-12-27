@@ -1,0 +1,18 @@
+{
+  "hosting": {
+    "target": "publish",
+    "public": "apps/web/dist",
+    "ignore": ["**/.*", "**/node_modules/**", "**/*.map"],
+    "headers": [
+      {
+        "source": "/assets/**",
+        "headers": [
+          { "key": "Cache-Control", "value": "public,max-age=31536000,immutable" }
+        ]
+      }
+    ],
+    "rewrites": [
+      { "source": "/!(api|assets){,/**}", "destination": "/index.html" }
+    ]
+  }
+}
