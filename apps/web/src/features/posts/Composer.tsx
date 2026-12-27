@@ -14,22 +14,18 @@ import {
 export function Composer(props: Context) {
   const { postId } = useParams()
   const { user, workspaceId } = props
-  const [initial, setInitial] = useState<{
-    post?: Post
-    targets: AccountList
-  }>()
+  const [post, setPost] = useState<Post>()
   const [failed, setFailed] = useState(false)
   useEffect(() => {
+    if (!postId) return
     const ctrl = new AbortController()
-    const base = 'workspaces/' + workspaceId
-    void Promise.all([
-      api<AccountList>(user, base + '/accounts', ctrl.signal),
-      postId
-        ? api<Post>(user, base + '/posts/' + postId, ctrl.signal)
-        : undefined,
-    ])
-      .then(([targets, post]) => {
-        if (!ctrl.signal.aborted) setInitial({ targets, post })
+    void api<Post>(
+      user,
+      'workspaces/' + workspaceId + '/posts/' + postId,
+      ctrl.signal,
+    )
+      .then((draft) => {
+        if (!ctrl.signal.aborted) setPost(draft)
       })
       .catch(() => {
         if (!ctrl.signal.aborted) setFailed(true)
@@ -39,26 +35,35 @@ export function Composer(props: Context) {
   if (failed)
     return (
       <p role="alert">
-        Could not load the composer.{' '}
+        Could not load this draft.{' '}
         <Link className="underline" to="/posts">
           Back to posts
         </Link>
       </p>
     )
-  if (!initial) return <p role="status">Loading composer…</p>
-  if (initial.post && initial.post.status !== 'draft')
+  if (postId && post?.id !== postId)
+    return <p role="status">Loading composer…</p>
+  if (post && post.status !== 'draft')
     return <Link to={'/posts/' + postId}>View publication results</Link>
-  return <Editor {...props} {...initial} />
+  return <Editor {...props} key={postId} post={post} />
 }
 
-function Editor({
-  user,
-  workspaceId,
-  post,
-  targets,
-}: Context & { post?: Post; targets: AccountList }) {
+function Editor({ user, workspaceId, post }: Context & { post?: Post }) {
   const navigate = useNavigate()
   const base = 'workspaces/' + workspaceId
+  const [targets, setTargets] = useState<AccountList | null>()
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    const ctrl = new AbortController()
+    void api<AccountList>(user, base + '/accounts', ctrl.signal)
+      .then((pages) => {
+        if (!ctrl.signal.aborted) setTargets(pages)
+      })
+      .catch(() => {
+        if (!ctrl.signal.aborted) setTargets(null)
+      })
+    return () => ctrl.abort()
+  }, [user, base, attempt])
   const [text, setText] = useState(post?.content ?? '')
   const [link, setLink] = useState(post?.link_url ?? '')
   const [showLink, setShowLink] = useState(!!post?.link_url)
@@ -93,7 +98,7 @@ function Editor({
   }, [modified, busy])
   useEffect(() => () => controller.current?.abort(), [])
   const options =
-    targets.publishing_enabled === false
+    !targets || targets.publishing_enabled === false
       ? []
       : targets.accounts.filter(canPublish)
   const chosen = options.filter((a) => selected.includes(a.id))
@@ -103,7 +108,7 @@ function Editor({
     chosen.length === selected.length &&
     !!(text.trim() || image || link.trim())
   async function save(publish: boolean) {
-    if (busy) return
+    if (busy || (publish && !valid)) return
     setError('')
     const scheduled_at = publish && later ? futureTime(when) : null
     if (publish && later && !scheduled_at)
@@ -114,12 +119,12 @@ function Editor({
       publish &&
       !window.confirm(
         (scheduled_at
-          ? (targets.mode === 'mock' ? 'Schedule demo' : 'Schedule post') +
+          ? (targets?.mode === 'mock' ? 'Schedule demo' : 'Schedule post') +
             ' for ' +
             new Date(scheduled_at).toLocaleString() +
             ' ' +
             zone
-          : targets.mode === 'mock'
+          : targets?.mode === 'mock'
             ? 'Simulate publishing'
             : 'Publish now') +
           ' to ' +
@@ -231,12 +236,28 @@ function Editor({
                 Manage Pages
               </Link>
             </div>
-            {targets.mode === 'mock' && (
+            {targets?.mode === 'mock' && (
               <p className="mb-3 text-sm text-neutral-foreground">
                 Demo mode · No posts will be sent to Facebook.
               </p>
             )}
-            {targets.publishing_enabled === false ? (
+            {targets === undefined ? (
+              <p role="status">Loading Pages…</p>
+            ) : targets === null ? (
+              <p role="status" className="text-sm">
+                Facebook Pages are unavailable. You can still save a draft.{' '}
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() => {
+                    setTargets(undefined)
+                    setAttempt((n) => n + 1)
+                  }}
+                >
+                  Retry
+                </button>
+              </p>
+            ) : targets.publishing_enabled === false ? (
               <p>Publishing is disabled. You can still save drafts.</p>
             ) : (
               options.length === 0 && (
@@ -271,14 +292,16 @@ function Editor({
                 </label>
               ))}
             </div>
-            {chosen.length !== selected.length && (
-              <button
-                className="button button-outline mt-3"
-                onClick={() => setSelected(chosen.map((a) => a.id))}
-              >
-                Remove unavailable Pages
-              </button>
-            )}
+            {targets &&
+              targets.publishing_enabled !== false &&
+              chosen.length !== selected.length && (
+                <button
+                  className="button button-outline mt-3"
+                  onClick={() => setSelected(chosen.map((a) => a.id))}
+                >
+                  Remove unavailable Pages
+                </button>
+              )}
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="message">
@@ -357,6 +380,7 @@ function Editor({
             <label className="flex items-center gap-2">
               <input
                 type="checkbox"
+                disabled={!options.length}
                 checked={later}
                 onChange={(e) => setLater(e.target.checked)}
               />{' '}
