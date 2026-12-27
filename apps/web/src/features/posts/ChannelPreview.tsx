@@ -44,11 +44,6 @@ export function ChannelPreview({
   const visual = pin || video || channel === 'Instagram'
   const likes =
     channel === 'Facebook' || channel === 'LinkedIn' || channel === 'YouTube'
-  const note = video
-    ? 'Video uploads aren’t supported yet. Preview the description here.'
-    : visual && !image
-      ? 'Add an image to see the layout.'
-      : null
   const caption = (
     <div className="max-h-60 overflow-auto whitespace-pre-wrap break-words px-4 text-sm leading-6">
       {text || (
@@ -67,7 +62,7 @@ export function ChannelPreview({
       <div className="flex items-center justify-between">
         <h2 className="text-base! font-semibold">Live preview</h2>
         <span className="text-xs text-neutral-foreground">
-          {channel === 'Facebook' ? label : 'Preview only'}
+          {label}
         </span>
       </div>
       <div
@@ -176,7 +171,9 @@ export function ChannelPreview({
             {label.toLowerCase()} for this format.
           </p>
         )}
-        {note && <p className="text-neutral-foreground">{note}</p>}
+        {visual && !video && !image && (
+          <p className="text-neutral-foreground">Add an image to see the layout.</p>
+        )}
         {channel === 'X' && (
           <p className="text-neutral-foreground">
             Estimated length for a standard post. Links count as 23 characters.

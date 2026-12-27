@@ -423,12 +423,6 @@ function Editor({ user, workspaceId, post }: Context & { post?: Post }) {
               {chosen.length} of 5 Pages selected
             </p>
           )}
-          {channel !== 'Facebook' && (
-            <p className="text-sm text-neutral-foreground">
-              {channel} is preview only. Publishing and scheduling use selected
-              Facebook Pages.
-            </p>
-          )}
           <div className="grid gap-3">
             <label className="flex items-center gap-2 text-sm">
               <input
