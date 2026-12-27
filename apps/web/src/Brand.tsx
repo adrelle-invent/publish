@@ -1,7 +1,7 @@
 export function Brand() {
   return (
-    <span className="inline-flex items-center gap-2 text-xl font-semibold tracking-tight">
-      <svg aria-hidden="true" viewBox="0 0 36 36" width="36" height="36">
+    <span className="inline-flex items-center gap-2 text-[1.3rem] font-bold tracking-[-.05em] text-foreground">
+      <svg aria-hidden="true" viewBox="0 0 36 36" width="34" height="34">
         <rect width="36" height="36" rx="10" fill="var(--primary)" />
         <path
           fill="var(--primary-foreground)"
