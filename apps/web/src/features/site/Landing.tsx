@@ -183,19 +183,19 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
         </div>
       </section>
       <Atlas />
-      <section id="about" className="site-width py-18 text-center">
-        <h2 className="site-title">
-          About <em className="site-serif">AD. Publish</em>
-        </h2>
-        <p className="mx-auto my-6 max-w-xl leading-7 text-neutral-foreground">
-          Plan a week of social posts in one calendar. Draft captions, preview
-          posts across seven channels, and adjust your schedule as plans change.
-          Try it with sample posts and reach data in the demo. Nothing you edit
-          goes live.
-        </p>
-        <Link to="/demo" className="button button-primary button-lg">
-          Open the demo <ArrowRight size={18} />
-        </Link>
+      <section id="about" className="bg-primary-tint">
+        <div className="site-width py-16 text-center lg:py-20">
+          <h2 className="site-title">
+            Plan a week <em className="site-serif">of posts.</em>
+          </h2>
+          <p className="mx-auto mt-4 mb-7 max-w-md leading-7 text-neutral-foreground">
+            Try editing a caption or moving a sample post to another day.
+            Nothing you change goes live.
+          </p>
+          <Link to="/demo" className="button button-primary button-lg">
+            Open the demo <ArrowRight size={18} />
+          </Link>
+        </div>
       </section>
     </>
   )
