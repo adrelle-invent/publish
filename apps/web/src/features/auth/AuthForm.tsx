@@ -84,7 +84,9 @@ export function AuthForm({ mode }: { mode: keyof typeof labels }) {
     <main className="grid min-h-dvh place-items-center px-5 py-12">
       <div className="w-full max-w-md">
         <div className="mb-7 text-center">
-          <Brand />
+          <Link to="/home">
+            <Brand />
+          </Link>
         </div>
         <section className="card gap-6 p-6 sm:p-9">
           <header>

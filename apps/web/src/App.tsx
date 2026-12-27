@@ -5,11 +5,14 @@ import {
   Navigate,
   Route,
   Routes,
+  useLocation,
 } from 'react-router'
 import { onAuthStateChanged, type User } from 'firebase/auth'
 import { auth } from './lib/firebase'
+import { pages, pathFor } from './features/site/links'
 import Status from './Status'
 import { WorkspaceApp } from './features/workspaces/Workspace'
+const Site = lazy(() => import('./features/site/Site'))
 
 const AuthForm = lazy(async () => ({
   default: (await import('./features/auth/AuthForm')).AuthForm,
@@ -17,12 +20,26 @@ const AuthForm = lazy(async () => ({
 
 function Session() {
   const [user, setUser] = useState<User | null>()
+  const { pathname: raw } = useLocation()
+  const pathname = raw.replace(/\/+$/, '') || '/'
   useEffect(() => {
     if (!auth) return
     return onAuthStateChanged(auth, setUser)
   }, [])
-  if (!auth) return <p role="alert">Authentication is not configured.</p>
-  if (user === undefined) return <p role="status">Restoring session…</p>
+  if (
+    pathname === '/home' ||
+    pathname === '/demo' ||
+    pages.some((page) => pathFor(page) === pathname) ||
+    (pathname === '/' && !user)
+  )
+    return (
+      <Suspense>
+        <Site signedIn={!!user} />
+      </Suspense>
+    )
+  if (!auth && !['/login', '/register', '/forgot-password'].includes(pathname))
+    return <Navigate to="/login" replace />
+  if (auth && user === undefined) return <p role="status">Restoring session…</p>
   if (user)
     return (
       <Routes>

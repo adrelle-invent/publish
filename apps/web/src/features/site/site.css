@@ -1,0 +1,150 @@
+.hero-sky {
+  background:
+    radial-gradient(
+      ellipse at 78% 60%,
+      color-mix(in srgb, var(--primary) 10%, transparent),
+      transparent 54%
+    ),
+    linear-gradient(168deg, var(--card) 22%, var(--primary-tint));
+}
+.hero-grid {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1.03fr 1fr;
+  gap: 2%;
+  padding-block: clamp(3rem, 5vw, 5rem);
+}
+.hero-headline {
+  font-size: clamp(3rem, 6.2vw, 5.65rem);
+  line-height: 1.01;
+  letter-spacing: -0.068em;
+  font-weight: 670;
+}
+.hero-headline em {
+  display: block;
+  font-size: 1.17em;
+  line-height: 1;
+}
+.showcase {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 560/490;
+  container-type: inline-size;
+  isolation: isolate;
+}
+.showcase:before {
+  content: '';
+  position: absolute;
+  inset: 14% 3% 8% 5%;
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--primary) 21%, transparent) 1px,
+    transparent 1.2px
+  );
+  background-size: 16px 16px;
+  mask-image: linear-gradient(
+    110deg,
+    transparent 7%,
+    black 55%,
+    transparent 100%
+  );
+}
+.post-sample.card {
+  position: absolute;
+  width: 62%;
+  top: 10%;
+  left: 20%;
+  font-size: 2.65cqw;
+  border-radius: 4cqw;
+  transform: rotate(-5deg);
+  border: 1px solid var(--card);
+  box-shadow:
+    0 28px 56px -14px #1b40843b,
+    0 6px 16px #233e7912;
+}
+.float-tile {
+  position: absolute;
+  font-size: 2.68cqw;
+  line-height: 1.38;
+  background: var(--card);
+  padding: 1em 1.14em;
+  border-radius: 2.9cqw;
+  box-shadow:
+    0 13px 35px -8px #1e427f30,
+    0 3px 8px #233e790a;
+}
+.schedule-tag {
+  left: -2%;
+  top: 31%;
+}
+.reach-tag {
+  right: 0;
+  bottom: 19%;
+  width: 38%;
+}
+.instagram-tile,
+.facebook-tile {
+  width: 11.6%;
+  aspect-ratio: 1;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.instagram-tile {
+  right: 7%;
+  top: 27%;
+  transform: rotate(12deg);
+  background: radial-gradient(
+    circle at 25% 100%,
+    #ffce54,
+    #fc573d 32%,
+    #e42982 57%,
+    #813ade 85%
+  );
+  color: white;
+}
+.facebook-tile {
+  bottom: 12%;
+  left: 10%;
+  transform: rotate(-12deg);
+}
+.instagram-tile svg,
+.facebook-tile svg {
+  width: 60%;
+  height: 60%;
+}
+@media (max-width: 850px) {
+  .hero-grid {
+    grid-template-columns: 1fr;
+    text-align: center;
+    gap: 2rem;
+    padding-block: 3.5rem 2rem;
+  }
+  .hero-grid .showcase {
+    max-width: 520px;
+    margin: auto;
+    text-align: left;
+  }
+  .hero-headline {
+    font-size: clamp(2.85rem, 11.8vw, 5.3rem);
+  }
+}
+@media (max-width: 520px) {
+  .hero-grid {
+    padding-block: 2.6rem 1.75rem;
+    gap: 1.5rem;
+  }
+  .hero-headline {
+    font-size: 13.3vw;
+  }
+  .hero-grid p {
+    font-size: 1rem;
+    line-height: 1.6;
+  }
+  .hero-grid .button.button-lg {
+    font-size: 0.875rem;
+    padding-inline: 0.85rem !important;
+  }
+  .hero-grid .button svg {
+    width: 16px;
+  }
+}
