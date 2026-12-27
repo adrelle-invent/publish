@@ -18,7 +18,7 @@ import { Link, NavLink, Navigate, Route, Routes } from 'react-router'
 import { signOut, type User } from 'firebase/auth'
 import { Brand } from '../../Brand'
 import { Accounts } from '../accounts/Accounts'
-import { api } from '../../lib/api'
+import { api, ApiError } from '../../lib/api'
 import { auth } from '../../lib/firebase'
 
 type Workspace = { id: string; name: string }
@@ -119,11 +119,15 @@ export function WorkspaceApp({ user }: { user: User }) {
       )
       if (!signal.aborted) setWorkspace(current)
     }
-    void load().catch(() => {
-      if (!signal.aborted)
-        setError(
-          'Unable to open your workspace. Retry or sign out and sign in again.',
-        )
+    void load().catch(cause => {
+      if (signal.aborted) return
+      if (cause instanceof ApiError && cause.status === 401) {
+        setError('Your session is no longer valid. Sign out and sign in again.')
+      } else if (cause instanceof ApiError && cause.status === 503) {
+        setError('The workspace service is unavailable. Please try again later.')
+      } else {
+        setError('Unable to open your workspace. Please try again.')
+      }
     })
     return () => controller.abort()
   }, [attempt, user])
