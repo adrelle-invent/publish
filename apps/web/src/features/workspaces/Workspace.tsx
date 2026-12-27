@@ -1,3 +1,7 @@
+import {
+  pendingWorkspaceName,
+  completeRegistration,
+} from '../auth/registration'
 import { Calendar } from '../posts/Calendar'
 import { Composer } from '../posts/Composer'
 import { Posts, Results, History, Overview } from '../posts/Posts'
@@ -24,12 +28,19 @@ export function WorkspaceApp({ user }: { user: User }) {
         signal,
         'POST',
       )
+      const name = await pendingWorkspaceName(user.uid)
+      if (signal.aborted) return
       const current = await api<Workspace>(
         user,
         'workspaces/' + profile.default_workspace_id,
         signal,
+        name ? 'PATCH' : 'GET',
+        name ? { name } : undefined,
       )
-      if (!signal.aborted) setWorkspace(current)
+      if (!signal.aborted) {
+        if (name) completeRegistration(user.uid)
+        setWorkspace(current)
+      }
     }
     void load().catch((cause) => {
       if (signal.aborted) return

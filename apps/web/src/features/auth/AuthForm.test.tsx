@@ -1,8 +1,13 @@
 // @vitest-environment jsdom
-import { signInWithPopup, GoogleAuthProvider } from 'firebase/auth'
+import {
+  createUserWithEmailAndPassword,
+  signInWithPopup,
+  GoogleAuthProvider,
+} from 'firebase/auth'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, it, expect, vi } from 'vitest'
+import { pendingWorkspaceName, completeRegistration } from './registration'
 import { AuthForm } from './AuthForm'
 
 vi.mock('../../lib/firebase', () => ({ auth: {} }))
@@ -23,6 +28,7 @@ it('validates registration before calling Firebase', async () => {
 vi.mock('firebase/auth', async (importOriginal) => ({
   ...(await importOriginal<typeof import('firebase/auth')>()),
   signInWithPopup: vi.fn(),
+  createUserWithEmailAndPassword: vi.fn(),
 }))
 
 afterEach(() => {
@@ -79,4 +85,36 @@ it('keeps password reset separate from Google sign-in', () => {
     </MemoryRouter>,
   )
   expect(screen.queryByText('Continue with Google')).toBeNull()
+})
+
+it('requires matching passwords and keeps the trimmed name scoped to the new user', async () => {
+  render(
+    <MemoryRouter>
+      <AuthForm mode="register" />
+    </MemoryRouter>,
+  )
+  const fill = (label: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } })
+  fill('Email address', 'new@example.org')
+  fill('Workspace name', '   ')
+  fill('Password', 'example-password')
+  fill('Confirm password', 'different')
+  const submit = screen.getByRole('button', { name: 'Create account' })
+  fireEvent.click(submit)
+  expect(await screen.findByText('Passwords do not match.')).toBeTruthy()
+  expect(screen.getByText('Enter a workspace name.')).toBeTruthy()
+  expect(createUserWithEmailAndPassword).not.toHaveBeenCalled()
+  vi.mocked(createUserWithEmailAndPassword).mockResolvedValueOnce({
+    user: { uid: 'fresh' },
+  } as Awaited<ReturnType<typeof createUserWithEmailAndPassword>>)
+  fill('Workspace name', '  My studio ')
+  fill('Confirm password', 'example-password')
+  fireEvent.click(submit)
+  await vi.waitFor(() =>
+    expect(createUserWithEmailAndPassword).toHaveBeenCalledTimes(1),
+  )
+  expect(await pendingWorkspaceName('fresh')).toBe('My studio')
+  expect(await pendingWorkspaceName('other')).toBeNull()
+  completeRegistration('fresh')
+  expect(await pendingWorkspaceName('fresh')).toBeNull()
 })

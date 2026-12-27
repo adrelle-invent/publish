@@ -1,3 +1,4 @@
+import { registerWorkspace } from './registration'
 import coast from '../../assets/manarola.jpg'
 import { useState } from 'react'
 import { Link } from 'react-router'
@@ -34,23 +35,41 @@ export function AuthForm({ mode }: { mode: keyof typeof labels }) {
   const [googleBusy, setGoogleBusy] = useState(false)
   const [sent, setSent] = useState(false)
   const [error, setError] = useState('')
-  const schema = z.object({
-    email: z.string().trim().email('Enter a valid email address.'),
-    password: reset
-      ? z.string().optional()
-      : z
-          .string()
-          .min(
-            login ? 1 : 6,
-            login ? 'Enter your password.' : 'Use at least 6 characters.',
-          ),
-  })
+  const schema = z
+    .object({
+      workspace:
+        mode === 'register'
+          ? z
+              .string()
+              .trim()
+              .min(1, 'Enter a workspace name.')
+              .max(80, 'Use up to 80 characters.')
+          : z.string().optional(),
+      confirm:
+        mode === 'register'
+          ? z.string().min(1, 'Confirm your password.')
+          : z.string().optional(),
+      email: z.string().trim().email('Enter a valid email address.'),
+      password: reset
+        ? z.string().optional()
+        : z
+            .string()
+            .min(
+              login ? 1 : 6,
+              login ? 'Enter your password.' : 'Use at least 6 characters.',
+            ),
+    })
+    .refine(
+      (data) =>
+        mode !== 'register' || !data.confirm || data.password === data.confirm,
+      { path: ['confirm'], message: 'Passwords do not match.' },
+    )
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
   } = useForm({ resolver: zodResolver(schema) })
-  const onSubmit = handleSubmit(async ({ email, password }) => {
+  const onSubmit = handleSubmit(async ({ email, password, workspace }) => {
     if (googleBusy) return
     setError('')
     if (!auth) return setError('Authentication is not configured.')
@@ -61,7 +80,10 @@ export function AuthForm({ mode }: { mode: keyof typeof labels }) {
       } else if (login) {
         await signInWithEmailAndPassword(auth, email, password ?? '')
       } else {
-        await createUserWithEmailAndPassword(auth, email, password ?? '')
+        await registerWorkspace(
+          createUserWithEmailAndPassword(auth, email, password ?? ''),
+          workspace!,
+        )
       }
     } catch (e) {
       const code = e instanceof Error && 'code' in e ? e.code : ''
@@ -141,6 +163,33 @@ export function AuthForm({ mode }: { mode: keyof typeof labels }) {
               </p>
             ) : (
               <form noValidate onSubmit={onSubmit} className="grid gap-5">
+                {mode === 'register' && (
+                  <div className="form-group">
+                    <label htmlFor="workspace" className="form-label">
+                      Workspace name
+                    </label>
+                    <input
+                      id="workspace"
+                      className="form-input form-input-lg"
+                      placeholder="Studio Nomad"
+                      maxLength={80}
+                      aria-invalid={!!errors.workspace}
+                      aria-describedby={
+                        errors.workspace ? 'workspace-error' : undefined
+                      }
+                      {...register('workspace')}
+                    />
+                    {errors.workspace && (
+                      <p
+                        id="workspace-error"
+                        role="alert"
+                        className="text-sm text-danger"
+                      >
+                        {errors.workspace.message}
+                      </p>
+                    )}
+                  </div>
+                )}
                 <div className="form-group">
                   <label htmlFor="email" className="form-label">
                     Email address
@@ -187,6 +236,33 @@ export function AuthForm({ mode }: { mode: keyof typeof labels }) {
                     {errors.password && (
                       <p role="alert" className="text-sm text-danger">
                         {errors.password.message}
+                      </p>
+                    )}
+                  </div>
+                )}
+                {mode === 'register' && (
+                  <div className="form-group">
+                    <label htmlFor="confirm" className="form-label">
+                      Confirm password
+                    </label>
+                    <input
+                      id="confirm"
+                      type="password"
+                      autoComplete="new-password"
+                      className="form-input form-input-lg"
+                      aria-invalid={!!errors.confirm}
+                      aria-describedby={
+                        errors.confirm ? 'confirm-error' : undefined
+                      }
+                      {...register('confirm')}
+                    />
+                    {errors.confirm && (
+                      <p
+                        id="confirm-error"
+                        role="alert"
+                        className="text-sm text-danger"
+                      >
+                        {errors.confirm.message}
                       </p>
                     )}
                   </div>
