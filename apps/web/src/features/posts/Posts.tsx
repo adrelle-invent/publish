@@ -1,11 +1,6 @@
 import { Files } from 'lucide-react'
 import { EmptyState, Loading } from '../../States'
-import {
-  ArrowUpRight,
-  CalendarDays,
-  FilePenLine,
-  Link2,
-} from 'lucide-react'
+import { ArrowUpRight, CalendarDays, FilePenLine, Link2 } from 'lucide-react'
 import { localInput } from './schedule'
 import { useEffect, useState, useRef } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
@@ -556,20 +551,11 @@ export function Results(props: Context) {
   )
 }
 
-export function Overview(props: Context & { name: string }) {
+export function Overview(props: Context) {
   const { items, loaded, footer } = useList<Post>(props, 'posts')
   return (
     <section className="grid gap-8">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <p className="mb-2 text-sm text-neutral-foreground">
-            Workspace overview
-          </p>
-          <h1 className="break-words text-3xl font-semibold tracking-tight">
-            {props.name}
-          </h1>
-        </div>
-      </header>
+      <h1 className="text-3xl font-semibold tracking-tight">Overview</h1>
       <div className="grid gap-4 md:grid-cols-3">
         {[
           {

@@ -45,7 +45,7 @@ export async function api<T>(
       response.status,
       response.status === 401
         ? 'Sign out and sign in again.'
-        : 'Cannot reach your workspace. Try again.',
+        : 'Cannot reach Publish. Try again.',
     )
   if (response.status === 204) return undefined as T
   if (response.headers.get('content-type')?.startsWith('image/'))

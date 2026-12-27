@@ -44,7 +44,7 @@ export function Demo() {
           </p>
         </div>
         <Link to="/register" className="button button-primary">
-          Create your workspace
+          Create your account
         </Link>
       </div>
       <section className="card p-5">

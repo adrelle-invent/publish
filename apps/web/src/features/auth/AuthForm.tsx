@@ -14,10 +14,10 @@ import { Brand } from '../../Brand'
 import { auth } from '../../lib/firebase'
 
 const labels = {
-  login: ['Welcome back', 'Sign in to your publishing workspace.', 'Sign in'],
+  login: ['Welcome back', 'Sign in to manage your posts.', 'Sign in'],
   register: [
     'Create your account',
-    'Start with a personal publishing workspace.',
+    'Create an account to start publishing.',
     'Create account',
   ],
   reset: [

@@ -16,7 +16,6 @@ import {
 } from 'lucide-react'
 import { AccountMenu } from './AccountMenu'
 import { Brand } from '../../Brand'
-import { RenameWorkspace, type Workspace } from './RenameWorkspace'
 
 const navigation = [
   { group: 'Publishing', to: '/', label: 'Overview', Icon: LayoutDashboard },
@@ -28,28 +27,27 @@ const navigation = [
     Icon: CalendarDays,
   },
   { group: 'Publishing', to: '/publications', label: 'History', Icon: History },
-  { group: 'Workspace', to: '/accounts', label: 'Accounts', Icon: Link2 },
+  { group: 'Manage', to: '/accounts', label: 'Accounts', Icon: Link2 },
   {
-    group: 'Workspace',
+    group: 'Manage',
     to: '/support',
     label: 'Help center',
     Icon: CircleHelp,
   },
 ]
-type Identity = { user: User; workspace?: Workspace }
+type Identity = { user: User }
 function Navigation({
   user,
-  workspace,
   close,
   compact = false,
 }: Identity & { close?: () => void; compact?: boolean }) {
   return (
     <>
       <nav
-        aria-label="Workspace"
+        aria-label="Main navigation"
         className={compact ? 'sidebar-content' : 'sidebar-content space-y-6'}
       >
-        {['Publishing', 'Workspace'].map((group) => (
+        {['Publishing', 'Manage'].map((group) => (
           <div key={group}>
             <h2
               className={
@@ -83,12 +81,7 @@ function Navigation({
         ))}
       </nav>
 
-      <AccountMenu
-        user={user}
-        workspace={workspace?.name}
-        compact={compact}
-        close={close}
-      />
+      <AccountMenu user={user} compact={compact} close={close} />
     </>
   )
 }
@@ -106,7 +99,7 @@ function MobileMenu(props: Identity) {
       </button>
       <dialog
         ref={drawer}
-        aria-label="Workspace navigation"
+        aria-label="Main navigation"
         className="fixed inset-y-0 left-0 m-0 h-dvh max-h-dvh max-w-full bg-card text-foreground backdrop:bg-black/40"
         onClick={(event) => {
           if (event.target === drawer.current) close()
@@ -114,7 +107,7 @@ function MobileMenu(props: Identity) {
       >
         <div className="sidebar h-dvh max-w-full">
           <div className="sidebar-header">
-            <span className="text-base font-semibold">Workspace</span>
+            <span className="text-base font-semibold">Menu</span>
             <button
               className="button button-ghost button-icon"
               aria-label="Close navigation"
@@ -132,9 +125,7 @@ function MobileMenu(props: Identity) {
 export function AppShell({
   children,
   user,
-  workspace,
-  onSave,
-}: Identity & { children: ReactNode; onSave: (workspace: Workspace) => void }) {
+}: Identity & { children: ReactNode }) {
   const location = useLocation()
   const current = location.pathname.startsWith('/compose')
     ? { group: 'Publishing', label: 'Compose' }
@@ -152,9 +143,6 @@ export function AppShell({
       >
         Skip to content
       </a>
-      {workspace && (
-        <RenameWorkspace workspace={workspace} user={user} onSave={onSave} />
-      )}
       <aside className="app-shell-sidebar">
         <div
           className={`sidebar h-dvh motion-reduce:transition-none ${compact ? 'sidebar-compact' : 'md:max-lg:w-52 lg:w-60'}`}
@@ -162,12 +150,12 @@ export function AppShell({
           <div className="sidebar-header">
             <Brand compact={compact} />
           </div>
-          <Navigation user={user} workspace={workspace} compact={compact} />
+          <Navigation user={user} compact={compact} />
         </div>
       </aside>
       <div className="app-shell-main">
         <header className="app-shell-header bg-card gap-2 shrink-0 max-md:px-3">
-          <MobileMenu user={user} workspace={workspace} />
+          <MobileMenu user={user} />
           <span className="md:hidden">
             <Brand />
           </span>

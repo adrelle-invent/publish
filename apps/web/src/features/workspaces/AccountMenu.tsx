@@ -1,11 +1,5 @@
 import { useId, useRef, useState } from 'react'
-import {
-  ChevronsUpDown,
-  CircleHelp,
-  Link2,
-  LogOut,
-  Settings2,
-} from 'lucide-react'
+import { ChevronsUpDown, CircleHelp, Link2, LogOut } from 'lucide-react'
 import { Link } from 'react-router'
 import { signOut, type User } from 'firebase/auth'
 import { auth } from '../../lib/firebase'
@@ -20,12 +14,10 @@ function Avatar({ user }: { user: User }) {
 
 export function AccountMenu({
   user,
-  workspace,
   compact,
   close,
 }: {
   user: User
-  workspace?: string
   compact: boolean
   close?: () => void
 }) {
@@ -51,7 +43,7 @@ export function AccountMenu({
                 {user.displayName || user.email || 'Account'}
               </span>
               <span className="block truncate text-xs text-neutral-foreground">
-                {workspace || 'My account'}
+                {user.displayName && user.email ? user.email : 'My account'}
               </span>
             </span>
             <ChevronsUpDown size={16} className="text-neutral-foreground" />
@@ -79,20 +71,6 @@ export function AccountMenu({
           </div>
         </div>
         <nav aria-label="Account shortcuts" className="p-1.5">
-          <button
-            className={item + ' cursor-pointer disabled:opacity-50'}
-            disabled={!workspace}
-            onClick={() => {
-              popup.current?.hidePopover()
-              close?.()
-              document
-                .querySelector<HTMLDialogElement>('#rename-workspace')
-                ?.showModal()
-            }}
-          >
-            <Settings2 size={16} className="text-neutral-foreground" />
-            Rename workspace
-          </button>
           {(
             [
               ['/accounts', 'Integrations', Link2],

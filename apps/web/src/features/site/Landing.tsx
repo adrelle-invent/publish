@@ -77,14 +77,14 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
             </h1>
             <p className="mt-6 max-w-[29rem] text-lg leading-[1.65] text-neutral-foreground max-[850px]:mx-auto lg:text-[19px]">
               Plan your content, schedule posts, and keep track of every channel
-              from one beautifully simple workspace.
+              in one place.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3 max-[850px]:justify-center">
               <Link
                 className="button button-primary button-lg px-6!"
                 to={signedIn ? '/' : '/register'}
               >
-                {signedIn ? 'Open workspace' : 'Get started free'}{' '}
+                {signedIn ? 'Open overview' : 'Get started free'}{' '}
                 <ArrowRight size={18} />
               </Link>
               <Link

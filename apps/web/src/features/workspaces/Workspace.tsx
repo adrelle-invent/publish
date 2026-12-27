@@ -36,18 +36,16 @@ export function WorkspaceApp({ user }: { user: User }) {
       if (cause instanceof ApiError && cause.status === 401) {
         setError('Your session is no longer valid. Sign out and sign in again.')
       } else if (cause instanceof ApiError && cause.status === 503) {
-        setError(
-          'The workspace service is unavailable. Please try again later.',
-        )
+        setError('Publish is unavailable. Please try again later.')
       } else {
-        setError('Unable to open your workspace. Please try again.')
+        setError('Unable to load your account. Please try again.')
       }
     })
     return () => controller.abort()
   }, [attempt, user])
 
   return (
-    <AppShell user={user} workspace={workspace} onSave={setWorkspace}>
+    <AppShell user={user}>
       {error ? (
         <section className="card items-start gap-4 p-6">
           <p role="alert">{error}</p>
@@ -62,7 +60,7 @@ export function WorkspaceApp({ user }: { user: User }) {
           </button>
         </section>
       ) : !workspace ? (
-        <Loading page label="Opening your workspace…" />
+        <Loading page label="Loading Publish…" />
       ) : (
         <Routes>
           <Route
@@ -95,13 +93,7 @@ export function WorkspaceApp({ user }: { user: User }) {
           />
           <Route
             path="/"
-            element={
-              <Overview
-                user={user}
-                workspaceId={workspace.id}
-                name={workspace.name}
-              />
-            }
+            element={<Overview user={user} workspaceId={workspace.id} />}
           />
           <Route
             path="/accounts"

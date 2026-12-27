@@ -75,7 +75,7 @@ const guides: Record<string, [string, string, string][]> = {
   Changelog: [
     [
       'Publication history',
-      'Review each Page separately and check the outcome of a post without leaving your workspace.',
+      'Review each Page separately and check the outcome of a post without leaving Publish.',
       '/publications',
     ],
     [
@@ -144,8 +144,8 @@ const guides: Record<string, [string, string, string][]> = {
       '/demo',
     ],
     [
-      'Workspace data',
-      'Signing in opens a separate workspace with saved content and account connections. Avoid entering confidential information in the demo.',
+      'Account data',
+      'Sign in to access your saved posts and connected accounts. Avoid entering confidential information in the demo.',
       '/documentation',
     ],
   ],

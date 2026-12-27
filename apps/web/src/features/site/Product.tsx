@@ -110,8 +110,8 @@ export function Integrations() {
         Your social <em className="site-serif">channels.</em>
       </h1>
       <p className="my-6 max-w-xl leading-7 text-neutral-foreground">
-        Connect Facebook Pages in your workspace. Explore other channels with
-        sample posts in the demo.
+        Connect Facebook Pages in Publish. Explore other channels with sample
+        posts in the demo.
       </p>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {networks.map((name, i) => (

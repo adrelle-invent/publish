@@ -53,9 +53,7 @@ function Session() {
         <Route
           path="*"
           element={
-            <Suspense
-              fallback={<Loading page label="Opening your workspace…" />}
-            >
+            <Suspense fallback={<Loading page label="Loading Publish…" />}>
               <WorkspaceApp key={user.uid} user={user} />
             </Suspense>
           }

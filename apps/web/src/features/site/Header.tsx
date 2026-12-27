@@ -97,7 +97,7 @@ export function Header({ signedIn }: { signedIn: boolean }) {
             to={signedIn ? '/' : '/register'}
             className="button button-primary h-10! px-4!"
           >
-            {signedIn ? 'Workspace' : 'Get started'}
+            {signedIn ? 'Overview' : 'Get started'}
             <ArrowUpRight className="hidden sm:block" size={16} />
           </Link>
           <button
