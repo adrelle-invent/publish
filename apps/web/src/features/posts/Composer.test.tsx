@@ -120,3 +120,38 @@ it('retries Pages without resetting edits or losing saved selections', async () 
   ).toBe(true)
   expect(screen.getByRole('article').textContent).toContain('Edited')
 })
+
+it('previews over-limit copy without changing Facebook targets or truncating the draft', async () => {
+  vi.mocked(api)
+    .mockResolvedValueOnce({
+      mode: 'mock',
+      accounts: [
+        {
+          id: 'facebook_mock_1',
+          name: 'Journal',
+          status: 'connected',
+          capabilities: [],
+        },
+      ],
+    })
+    .mockResolvedValueOnce({ id: 'draft' })
+  const router = createMemoryRouter([
+    { path: '/', element: <Composer user={{} as User} workspaceId="w" /> },
+    { path: '/posts', element: <p>Saved</p> },
+  ])
+  render(<RouterProvider router={router} />)
+  fireEvent.click(await screen.findByLabelText('Journal'))
+  const content = 'a'.repeat(281)
+  fireEvent.change(screen.getByLabelText('Post content'), {
+    target: { value: content },
+  })
+  fireEvent.click(screen.getByRole('button', { name: 'X' }))
+  expect(screen.getByText(/1 over the X limit/)).toBeTruthy()
+  expect(screen.getByText('Publish to Facebook')).toBeTruthy()
+  fireEvent.click(screen.getByText('Save draft'))
+  await screen.findByText('Saved')
+  expect(vi.mocked(api).mock.calls[1][4]).toMatchObject({
+    content,
+    account_ids: ['facebook_mock_1'],
+  })
+})

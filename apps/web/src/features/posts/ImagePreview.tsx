@@ -6,7 +6,8 @@ export function ImagePreview({
   user,
   workspaceId,
   image,
-}: Context & { image: string | File }) {
+  crop = false,
+}: Context & { image: string | File; crop?: boolean }) {
   const [preview, setPreview] = useState<{
     image: string | File
     src: string
@@ -47,7 +48,11 @@ export function ImagePreview({
     )
   return (
     <img
-      className="max-h-80 w-full object-contain bg-background"
+      className={
+        crop
+          ? 'absolute inset-0 size-full object-cover'
+          : 'max-h-80 w-full object-contain bg-background'
+      }
       src={src}
       alt="Post attachment"
     />

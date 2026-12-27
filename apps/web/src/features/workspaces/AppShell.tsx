@@ -173,10 +173,12 @@ export function AppShell({
             <span className="font-medium">{current?.label}</span>
           </div>
           <div className="ml-auto flex items-center gap-2 min-w-0">
-            <Link to="/compose" className="button button-primary button-sm">
-              <PenLine size={15} />
-              Compose
-            </Link>
+            {!location.pathname.startsWith('/compose') && (
+              <Link to="/compose" className="button button-primary button-sm">
+                <PenLine size={15} />
+                Compose
+              </Link>
+            )}
           </div>
         </header>
         <main

@@ -3,7 +3,10 @@ import { futureTime, zone } from './schedule'
 import { useEffect, useState, useRef } from 'react'
 import { Link, useBlocker, useNavigate, useParams } from 'react-router'
 import { api, ApiError } from '../../lib/api'
-import { ImagePreview } from './ImagePreview'
+import { ChannelPreview } from './ChannelPreview'
+import { formats, measure, type Channel } from './channelLimits'
+import { ImagePlus, Link2, CalendarClock } from 'lucide-react'
+import { Network } from '../site/Network'
 import {
   canPublish,
   type AccountList,
@@ -103,13 +106,17 @@ function Editor({ user, workspaceId, post }: Context & { post?: Post }) {
       ? []
       : targets.accounts.filter(canPublish)
   const chosen = options.filter((a) => selected.includes(a.id))
-  const preview = chosen[0]?.name ?? 'Your Facebook Page'
+  const [channel, setChannel] = useState<Channel>('Facebook')
+  const { count, limit } = measure(channel, text, link)
+  const length = Array.from(text).length
+  const tooLong = length > formats.Facebook.limit || link.trim().length > 2048
   const valid =
+    !tooLong &&
     chosen.length > 0 &&
     chosen.length === selected.length &&
     !!(text.trim() || image || link.trim())
   async function save(publish: boolean) {
-    if (busy || (publish && !valid)) return
+    if (busy || tooLong || (publish && !valid)) return
     setError('')
     const scheduled_at = publish && later ? futureTime(when) : null
     if (publish && later && !scheduled_at)
@@ -220,7 +227,7 @@ function Editor({ user, workspaceId, post }: Context & { post?: Post }) {
   }
   return (
     <>
-      <div className="mb-7 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-semibold tracking-tight">
           {post ? 'Edit draft' : 'Create post'}
         </h1>
@@ -228,13 +235,120 @@ function Editor({ user, workspaceId, post }: Context & { post?: Post }) {
           Cancel
         </Link>
       </div>
-      <div className="grid items-start gap-6 lg:grid-cols-[1.25fr_1fr]">
-        <fieldset disabled={!!busy} className="card min-w-0 gap-6 p-5 sm:p-6">
+      <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
+        <fieldset disabled={!!busy} className="card min-w-0 gap-4 p-4 sm:p-5">
+          <div className="form-group">
+            <label className="form-label" htmlFor="message">
+              Post content
+            </label>
+            <textarea
+              id="message"
+              className="form-textarea min-h-48 resize-y text-base! leading-6!"
+              aria-describedby="caption-count"
+              placeholder="What would you like to share?"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+            <small
+              id="caption-count"
+              className={
+                count > limit
+                  ? 'text-right text-danger'
+                  : 'text-right text-neutral-foreground'
+              }
+            >
+              {channel} · {channel === 'X' ? '≈ ' : ''}
+              {count.toLocaleString('en-US')} / {limit.toLocaleString('en-US')}
+            </small>
+          </div>
+          {showLink && (
+            <div className="form-group">
+              <label htmlFor="link" className="form-label">
+                Link URL
+              </label>
+              <input
+                id="link"
+                type="url"
+                className="form-input"
+                value={link}
+                onChange={(e) => setLink(e.target.value)}
+                placeholder="https://example.com"
+              />
+            </div>
+          )}
+          <div className="flex flex-wrap gap-3">
+            {!showLink && !image && (
+              <label className="button button-outline has-focus-visible:ring-2">
+                <ImagePlus size={16} />
+                Add image
+                <input
+                  type="file"
+                  className="sr-only"
+                  accept="image/jpeg,image/png"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0]
+                    e.target.value = ''
+                    if (!file) return
+                    if (
+                      file.size > 8 * 1024 * 1024 ||
+                      !['image/jpeg', 'image/png'].includes(file.type)
+                    )
+                      return setError('Choose a JPEG or PNG up to 8 MiB.')
+                    setError('')
+                    setImage(file)
+                  }}
+                />
+              </label>
+            )}
+            {image ? (
+              <button
+                className="button button-outline"
+                onClick={() => setImage(undefined)}
+              >
+                Remove image
+              </button>
+            ) : (
+              <button
+                className="button button-outline"
+                onClick={() => {
+                  setLink('')
+                  setShowLink(!showLink)
+                }}
+              >
+                <Link2 size={16} />
+                {showLink ? 'Remove link' : 'Add link'}
+              </button>
+            )}
+          </div>
+          {tooLong && (
+            <p role="alert" className="text-sm text-danger">
+              Drafts allow 60,000 characters and a link of up to 2,048
+              characters.
+            </p>
+          )}
+        </fieldset>
+        <ChannelPreview
+          user={user}
+          workspaceId={workspaceId}
+          channel={channel}
+          count={count}
+          change={setChannel}
+          page={chosen[0]?.name}
+          text={text}
+          link={link}
+          image={image}
+        />
+        <fieldset disabled={!!busy} className="card min-w-0 gap-4 p-4 sm:p-5">
           <div>
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-lg! font-semibold">Publish to</h2>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base! font-semibold">
+                <span className="flex items-center gap-2">
+                  <Network name="Facebook" size={19} />
+                  Facebook Pages
+                </span>
+              </h2>
               <Link to="/accounts" className="text-sm underline">
-                Manage Pages
+                Accounts
               </Link>
             </div>
             {targets?.mode === 'mock' && (
@@ -304,94 +418,34 @@ function Editor({ user, workspaceId, post }: Context & { post?: Post }) {
                 </button>
               )}
           </div>
-          <div className="form-group">
-            <label className="form-label" htmlFor="message">
-              Post content
-            </label>
-            <textarea
-              id="message"
-              className="form-textarea min-h-44 resize-y"
-              maxLength={60000}
-              placeholder="What would you like to share?"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-            />
-            <small className="text-right text-neutral-foreground">
-              {text.length.toLocaleString()} / 60,000
-            </small>
-          </div>
-          {showLink && (
-            <div className="form-group">
-              <label htmlFor="link" className="form-label">
-                Link URL
-              </label>
-              <input
-                id="link"
-                type="url"
-                className="form-input"
-                value={link}
-                onChange={(e) => setLink(e.target.value)}
-                placeholder="https://example.com"
-              />
-            </div>
+          {options.length > 0 && (
+            <p className="text-xs text-neutral-foreground">
+              {chosen.length} of 5 Pages selected
+            </p>
           )}
-          <div className="flex flex-wrap gap-3">
-            {!showLink && !image && (
-              <label className="button button-outline has-focus-visible:ring-2">
-                Add image
-                <input
-                  type="file"
-                  className="sr-only"
-                  accept="image/jpeg,image/png"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0]
-                    e.target.value = ''
-                    if (!file) return
-                    if (
-                      file.size > 8 * 1024 * 1024 ||
-                      !['image/jpeg', 'image/png'].includes(file.type)
-                    )
-                      return setError('Choose a JPEG or PNG up to 8 MiB.')
-                    setError('')
-                    setImage(file)
-                  }}
-                />
-              </label>
-            )}
-            {image ? (
-              <button
-                className="button button-outline"
-                onClick={() => setImage(undefined)}
-              >
-                Remove image
-              </button>
-            ) : (
-              <button
-                className="button button-outline"
-                onClick={() => {
-                  setLink('')
-                  setShowLink(!showLink)
-                }}
-              >
-                {showLink ? 'Remove link' : 'Add link'}
-              </button>
-            )}
-          </div>
+          {channel !== 'Facebook' && (
+            <p className="text-sm text-neutral-foreground">
+              {channel} is preview only. Publishing and scheduling use selected
+              Facebook Pages.
+            </p>
+          )}
           <div className="grid gap-3">
-            <label className="flex items-center gap-2">
+            <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
                 disabled={!options.length}
+                className="size-4 accent-primary"
                 checked={later}
                 onChange={(e) => setLater(e.target.checked)}
               />{' '}
+              <CalendarClock size={16} />
               Schedule for later
             </label>
             {later && (
               <label className="grid gap-2 text-sm">
                 Publish date and time · {zone}
                 <input
-                  className="input w-full min-w-0"
+                  className="form-input w-full min-w-0"
                   type="datetime-local"
                   value={when}
                   onChange={(e) => setWhen(e.target.value)}
@@ -408,6 +462,7 @@ function Editor({ user, workspaceId, post }: Context & { post?: Post }) {
           <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-5">
             <button
               className="button button-outline"
+              disabled={tooLong}
               onClick={() => void save(false)}
             >
               Save draft
@@ -417,42 +472,17 @@ function Editor({ user, workspaceId, post }: Context & { post?: Post }) {
               disabled={!valid}
               onClick={() => void save(true)}
             >
-              {busy || (later ? 'Schedule post' : 'Publish now')}
+              {busy ||
+                (channel !== 'Facebook'
+                  ? later
+                    ? 'Schedule on Facebook'
+                    : 'Publish to Facebook'
+                  : later
+                    ? 'Schedule post'
+                    : 'Publish now')}
             </button>
           </div>
         </fieldset>
-        <aside className="grid min-w-0 gap-3">
-          <h2 className="text-lg! font-semibold">Facebook preview</h2>
-          <article className="card">
-            <header className="flex items-center gap-3 p-5">
-              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-tint font-semibold text-primary">
-                {preview[0]}
-              </span>
-              <div className="min-w-0">
-                <strong className="block break-all">{preview}</strong>
-                <small className="text-neutral-foreground">Facebook Page</small>
-              </div>
-            </header>
-            <p className="max-h-96 overflow-auto whitespace-pre-wrap break-words px-5 pb-5">
-              {text || (!image && !link ? 'Your post will appear here.' : '')}
-            </p>
-            {link && (
-              <p className="break-all border-t border-border bg-background p-5 text-sm">
-                {link}
-              </p>
-            )}
-            {image && (
-              <ImagePreview
-                user={user}
-                workspaceId={workspaceId}
-                image={image}
-              />
-            )}
-          </article>
-          <p className="text-sm text-neutral-foreground">
-            {chosen.length} of 5 Pages selected
-          </p>
-        </aside>
       </div>
     </>
   )
