@@ -1,3 +1,10 @@
+import {
+  ArrowUpRight,
+  CalendarDays,
+  FilePenLine,
+  Link2,
+  Plus,
+} from 'lucide-react'
 import { localInput } from './schedule'
 import { useEffect, useState, useRef } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router'
@@ -11,6 +18,34 @@ import {
 } from './types'
 import { ImagePreview } from './ImagePreview'
 
+const statusLabels: Record<string, string> = {
+  draft: 'Draft',
+  scheduled: 'Scheduled',
+  pending: 'Waiting to publish',
+  publishing: 'Publishing',
+  published: 'Published',
+  partially_published: 'Some Pages published',
+  unknown: 'Check your Page',
+  failed: 'Needs attention',
+  cancelled: 'Cancelled',
+}
+const steps: Record<string, string> = {
+  submitted: 'Post received',
+  scheduled: 'Scheduled',
+  dispatched: 'Ready to publish',
+  claimed: 'Preparing post',
+  started: 'Checking Page access',
+  effect_started: 'Sending to Facebook',
+  completed: 'Published',
+  failed: 'Couldn’t publish',
+  unknown: 'Waiting for confirmation',
+  cancelled: 'Cancelled',
+  expired: 'Interrupted',
+  replay: 'Retry requested',
+  retry: 'Trying again',
+  reconciled: 'Post verified',
+  rescheduled: 'Time changed',
+}
 function Status({ value }: { value: string }) {
   const tone =
     value === 'published'
@@ -21,7 +56,9 @@ function Status({ value }: { value: string }) {
           ? 'neutral'
           : 'warning'
   return (
-    <span className={'badge badge-' + tone}>{value.replaceAll('_', ' ')}</span>
+    <span className={'badge badge-' + tone}>
+      {statusLabels[value] ?? value}
+    </span>
   )
 }
 
@@ -257,7 +294,7 @@ export function History(props: Context) {
   return (
     <section className="grid gap-5">
       <h1 className="text-3xl font-semibold">Publication history</h1>
-      {loaded && !items.length && <p>No publication attempts yet.</p>}
+      {loaded && !items.length && <p>Your published posts will appear here.</p>}
       {items.map((item) => (
         <article key={item.id} className="card gap-3 p-5">
           <Outcome item={item} />
@@ -324,7 +361,7 @@ function Execution({
   if (unavailable)
     return (
       <p className="mt-3 text-sm">
-        Execution history unavailable. Refresh to check again.
+        Post activity unavailable. Refresh to check again.
       </p>
     )
   if (!details) return null
@@ -359,16 +396,12 @@ function Execution({
       setNotice('Could not verify the change. Refresh and check the Page.')
     }
   }
-  const seconds =
-    job.started_at && job.completed_at
-      ? (Date.parse(job.completed_at) - Date.parse(job.started_at)) / 1000
-      : null
   return (
     <details className="mt-4 border-t border-border pt-3 text-sm">
-      <summary className="cursor-pointer">
-        Job {job.status} · {job.attempt_count}{' '}
-        {job.attempt_count === 1 ? 'attempt' : 'attempts'}
-        {seconds !== null && ' · ' + seconds.toFixed(2) + ' s'}
+      <summary className="cursor-pointer font-medium text-primary">
+        {job.status === 'failed' || job.status === 'unknown'
+          ? 'Review post and next steps'
+          : 'Post activity'}
       </summary>
       {job.retry_at && (
         <p>Next attempt · {new Date(job.retry_at).toLocaleString()}</p>
@@ -387,8 +420,8 @@ function Execution({
       <ol className="my-3 grid gap-1">
         {events.map((event) => (
           <li key={event.id} className="flex flex-wrap justify-between gap-2">
-            <span className="capitalize">
-              {event.event.replace('job.', '')}
+            <span className="font-medium">
+              {steps[event.event.replace('job.', '')] ?? 'Status updated'}
             </span>
             <time
               className="text-neutral-foreground"
@@ -399,9 +432,6 @@ function Execution({
           </li>
         ))}
       </ol>
-      <small className="break-all text-neutral-foreground">
-        Job ID · {jobId}
-      </small>
     </details>
   )
 }
@@ -538,9 +568,51 @@ export function Overview(props: Context & { name: string }) {
           </h1>
         </div>
         <Link className="button button-primary" to="/compose">
-          Create post
+          <Plus size={17} /> Create post
         </Link>
       </header>
+      <div className="grid gap-4 md:grid-cols-3">
+        {[
+          {
+            title: 'Drafts',
+            hint: 'Pick up where you left off',
+            to: '/posts?view=draft',
+            Icon: FilePenLine,
+          },
+          {
+            title: 'Calendar',
+            hint: 'Plan upcoming posts',
+            to: '/calendar',
+            Icon: CalendarDays,
+          },
+          {
+            title: 'Accounts',
+            hint: 'Manage connected Pages',
+            to: '/accounts',
+            Icon: Link2,
+          },
+        ].map(({ title, hint, to, Icon }) => (
+          <Link
+            key={to}
+            to={to}
+            className="card group gap-3 p-5 transition-colors hover:border-primary!"
+          >
+            <div className="flex items-center justify-between">
+              <span className="grid size-10 place-items-center rounded-xl bg-primary-tint text-primary">
+                <Icon size={20} />
+              </span>
+              <ArrowUpRight
+                className="text-neutral-foreground group-hover:text-primary"
+                size={18}
+              />
+            </div>
+            <div>
+              <h2 className="text-lg! font-semibold!">{title}</h2>
+              <p className="mt-1 text-sm text-neutral-foreground">{hint}</p>
+            </div>
+          </Link>
+        ))}
+      </div>
       <div className="card">
         <div className="flex flex-wrap items-center justify-between gap-3 p-5">
           <h2 className="text-xl! font-semibold">Recent posts</h2>
@@ -587,14 +659,6 @@ export function Overview(props: Context & { name: string }) {
             </Link>
           ))
         )}
-      </div>
-      <div className="flex flex-wrap gap-3">
-        <Link className="button button-outline" to="/publications">
-          Publication history
-        </Link>
-        <Link className="button button-outline" to="/settings/workspace">
-          Workspace settings
-        </Link>
       </div>
     </section>
   )

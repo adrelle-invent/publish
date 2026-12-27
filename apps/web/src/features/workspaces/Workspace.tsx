@@ -1,3 +1,15 @@
+import {
+  CalendarDays,
+  ChevronDown,
+  CircleHelp,
+  History as HistoryIcon,
+  LayoutDashboard,
+  Library,
+  Link2,
+  LogOut,
+  PenLine,
+  Settings2,
+} from 'lucide-react'
 import { Calendar } from '../posts/Calendar'
 import { Composer } from '../posts/Composer'
 import { Posts, Results, History, Overview } from '../posts/Posts'
@@ -116,67 +128,84 @@ export function WorkspaceApp({ user }: { user: User }) {
     return () => controller.abort()
   }, [attempt, user])
 
+  const navigation = [
+    { label: 'Overview', to: '/', Icon: LayoutDashboard },
+    { label: 'Posts', to: '/posts', Icon: Library },
+    { label: 'Calendar', to: '/calendar', Icon: CalendarDays },
+    { label: 'Accounts', to: '/accounts', Icon: Link2 },
+    { label: 'History', to: '/publications', Icon: HistoryIcon },
+    { label: 'Settings', to: '/settings/workspace', Icon: Settings2 },
+  ]
   return (
-    <>
-      <header className="border-b border-border bg-card">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-5 px-5 py-4">
-          <Link to="/">
+    <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
+      <header className="relative z-10 flex flex-col gap-4 border-b border-border bg-card px-4 pt-5 lg:sticky lg:top-0 lg:h-dvh lg:gap-8 lg:border-r lg:border-b-0 lg:py-7">
+        <div className="flex flex-wrap items-center justify-between gap-3 pr-12 lg:px-2">
+          <Link aria-label="AD. Publish home" to="/home">
             <Brand />
           </Link>
-          <nav
-            className="order-last flex w-full flex-wrap gap-3 text-xs sm:text-sm md:order-none md:w-auto md:pl-6"
-            aria-label="Workspace"
-          >
-            <NavLink className="aria-[current=page]:font-bold" to="/">
-              Overview
-            </NavLink>
-            <NavLink className="aria-[current=page]:font-bold" to="/compose">
-              Compose
-            </NavLink>
-            <NavLink className="aria-[current=page]:font-bold" to="/calendar">
-              Calendar
-            </NavLink>
-            <NavLink className="aria-[current=page]:font-bold" to="/posts">
-              Posts
-            </NavLink>
-            <NavLink className="aria-[current=page]:font-bold" to="/accounts">
-              Accounts
-            </NavLink>
-            <NavLink
-              className="hidden sm:inline aria-[current=page]:font-bold"
-              to="/settings/workspace"
-            >
-              Settings
-            </NavLink>
-          </nav>
-          <details className="relative ml-auto">
-            <summary className="button button-outline">Account ▾</summary>
-            <div className="card absolute right-0 z-10 mt-2 w-56 gap-3 p-4 text-sm">
-              <span className="break-all">{user.email}</span>
-              <Link
-                className="button button-outline sm:hidden!"
-                to="/settings/workspace"
-                onClick={(event) =>
-                  event.currentTarget
-                    .closest('details')
-                    ?.removeAttribute('open')
-                }
-              >
-                Settings
-              </Link>
-              <button
-                className="button button-secondary"
-                onClick={() => {
-                  if (auth) void signOut(auth)
-                }}
-              >
-                Sign out
-              </button>
-            </div>
-          </details>
+          <Link to="/compose" className="button button-primary lg:hidden!">
+            <PenLine size={16} />
+            Compose
+          </Link>
         </div>
+        <Link
+          to="/compose"
+          className="button button-primary hidden! h-11! lg:inline-flex!"
+        >
+          <PenLine size={17} />
+          Compose
+        </Link>
+        <nav
+          className="flex gap-1 overflow-x-auto pb-2 lg:flex-col"
+          aria-label="Workspace"
+        >
+          {navigation.map(({ to, label, Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              className="flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-3 text-sm font-medium text-neutral-foreground hover:bg-background aria-[current=page]:bg-primary-tint aria-[current=page]:text-primary"
+            >
+              <Icon className="hidden lg:block" size={18} />
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+        <Link
+          to="/support"
+          className="mt-auto hidden items-center gap-2 px-3 text-sm text-neutral-foreground hover:text-primary lg:flex"
+        >
+          <CircleHelp size={18} />
+          Help center
+        </Link>
+        <details className="absolute top-5 right-4 lg:relative lg:inset-auto lg:border-t lg:border-border lg:pt-4">
+          <summary className="flex cursor-pointer list-none items-center gap-2">
+            <span className="grid size-9 place-items-center rounded-full bg-primary-tint text-sm font-semibold text-primary">
+              {user.email?.slice(0, 1).toUpperCase() || 'A'}
+            </span>
+            <span className="hidden min-w-0 flex-1 truncate text-sm font-medium lg:block">
+              {user.displayName || user.email || 'Account'}
+            </span>
+            <span className="sr-only">Account menu</span>
+            <ChevronDown size={15} className="hidden lg:block" />
+          </summary>
+          <div className="card absolute right-0 z-20 mt-2 w-56 gap-3 p-4 text-sm lg:bottom-full lg:mb-2">
+            <span className="break-all">{user.email}</span>
+            <Link className="button button-outline lg:hidden!" to="/support">
+              Help center
+            </Link>
+            <button
+              className="button button-secondary"
+              onClick={() => {
+                if (auth) void signOut(auth)
+              }}
+            >
+              <LogOut size={16} />
+              Sign out
+            </button>
+          </div>
+        </details>
       </header>
-      <main className="mx-auto max-w-5xl px-5 py-10">
+      <main className="mx-auto w-full min-w-0 max-w-6xl px-5 py-8 sm:p-10 lg:p-12">
         {error ? (
           <section className="card items-start gap-4 p-6">
             <p role="alert">{error}</p>
@@ -267,6 +296,6 @@ export function WorkspaceApp({ user }: { user: User }) {
           </Routes>
         )}
       </main>
-    </>
+    </div>
   )
 }

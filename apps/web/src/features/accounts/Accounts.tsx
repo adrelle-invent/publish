@@ -119,7 +119,7 @@ export function Accounts({ user, workspaceId, choosing }: Props) {
       !window.confirm(
         'Disconnect ' +
           account.name +
-          '? This removes its saved token from AD. Publish.',
+          '? AD. Publish will lose access to this Page.',
       )
     )
       return
@@ -151,8 +151,8 @@ export function Accounts({ user, workspaceId, choosing }: Props) {
       </header>
       {listing?.mode === 'mock' && (
         <p className="flex items-center gap-3 text-sm">
-          <span className="badge badge-info">Demo</span> Simulated Facebook
-          Pages. No real account is connected.
+          <span className="badge badge-info">Demo</span> Try sample Pages here.
+          Nothing will be shared on Facebook.
         </p>
       )}
       {notice && (
