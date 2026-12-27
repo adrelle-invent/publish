@@ -11,9 +11,7 @@ export function Footer() {
       <div className="site-width">
         <div className="grid gap-10 py-12 lg:grid-cols-2 lg:py-16">
           <div>
-            <Link to="/home">
-              <Brand />
-            </Link>
+            <Brand />
             <p className="mt-5 max-w-sm leading-6">
               Engineered for reliability. Designed for scale. Built to evolve.
             </p>

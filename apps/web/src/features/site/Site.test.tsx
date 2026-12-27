@@ -8,6 +8,7 @@ import {
   within,
 } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
+import { Brand } from '../../Brand'
 import Site from './Site'
 import { pages, pathFor } from './links'
 
@@ -47,4 +48,18 @@ it('keeps the interactive calendar isolated from publishing', () => {
   fireEvent.click(screen.getByText('Reset demo'))
   expect(screen.queryByText('An island weekend')).toBeNull()
   expect(fetch).not.toHaveBeenCalled()
+})
+
+it('keeps the home link accessible in both wordmark sizes', () => {
+  for (const compact of [false, true]) {
+    const view = render(
+      <MemoryRouter>
+        <Brand compact={compact} />
+      </MemoryRouter>,
+    )
+    const logo = screen.getByRole('link', { name: 'AD. Publish home' })
+    expect(logo.getAttribute('href')).toBe('/home')
+    expect(logo.textContent).toBe(compact ? 'AD.' : 'AD.Publish')
+    view.unmount()
+  }
 })

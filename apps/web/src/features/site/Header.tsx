@@ -65,9 +65,7 @@ export function Header({ signedIn }: { signedIn: boolean }) {
       }}
     >
       <div className="site-width flex h-19 items-center justify-between gap-3 text-sm font-medium">
-        <Link to="/home">
-          <Brand />
-        </Link>
+        <Brand />
         <nav
           aria-label="Main navigation"
           className={

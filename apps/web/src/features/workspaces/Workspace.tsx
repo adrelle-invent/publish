@@ -140,9 +140,7 @@ export function WorkspaceApp({ user }: { user: User }) {
     <div className="min-h-dvh lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
       <header className="relative z-10 flex flex-col gap-4 border-b border-border bg-card px-4 pt-5 lg:sticky lg:top-0 lg:h-dvh lg:gap-8 lg:border-r lg:border-b-0 lg:py-7">
         <div className="flex flex-wrap items-center justify-between gap-3 pr-12 lg:px-2">
-          <Link aria-label="AD. Publish home" to="/home">
-            <Brand />
-          </Link>
+          <Brand />
           <Link to="/compose" className="button button-primary lg:hidden!">
             <PenLine size={16} />
             Compose
